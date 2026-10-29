@@ -73,7 +73,7 @@ clients miss the backends' features unless you use `--eager`, which
 ## What it does
 
 - **Routes each file by what it is and where it is.** A file goes to every
-  server type whose `languages` or `globs` match it, started in the longest
+  server type whose `languages` or `globs` match it, started in the deepest
   [scope](#server-types-and-scopes) that contains the file, such as its
   service's directory.
 - **Puts several servers on one file.** Requests that want one answer, such as
@@ -221,12 +221,20 @@ stands then.
 
 heddle looks for `.heddle.toml` at the root of the workspace your
 editor opens, unless you [give it a config from elsewhere](#using-a-config-from-elsewhere).
-The smallest one names a server type, which files it handles, and how to start
+
+The config has a table each for the server types, scopes and runners that
+[How it fits together](#how-it-fits-together) describes, named `servers`,
+`scopes` and `runners`. To run servers directly on your machine, you don't
+need `runners`. Since Heddle doesn't come with any runners, you write one to
+run servers in Compose, for instance, in a few lines of TOML, or copy one from
+[Example runners](#example-runners). Two optional tables, `cache` and `trace`,
+say where to keep [copies of files from the servers](#the-cache) and which file
+to [trace messages](#tracing-messages) to.
+
+At a minimum, you name a server type, the files it handles, and how to start
 it:
 
 ```toml
-# Server types say which servers handle which files, and how to start them
-# by default.
 [servers.ruby-lsp]
 languages = ["ruby"]
 boot = { command = ["bundle", "exec", "ruby-lsp"] }
@@ -243,15 +251,12 @@ service in Compose, that looks like this:
 languages = ["ruby"]
 boot = { command = ["bundle", "exec", "ruby-lsp"] }
 
-# Scopes say how to start each server type for the files under a directory.
-# The longest scope that contains a file wins.
 [scopes."services/api"]
 # Run it with the runner below in the `api` service, which mounts services/api
 # at /app.
 ruby-lsp = { runner = "compose", service = "api", paths = { "services/api" = "/app" } }
 
-# Runners are commands that start a server somewhere. This one runs it with
-# `docker compose exec`, in the scope's service.
+# This runner starts ruby-lsp with `docker compose exec`, in the scope's service.
 [runners.compose]
 defaults = { compose = ["docker", "compose"] }
 start = ["{cfg:compose}", "exec", "-T", "--workdir", "{server:scope}", "{cfg:service}", "{cfg:command}"]
@@ -430,17 +435,8 @@ open one of its files.
 
 ## The config in full
 
-The config has three main tables. `servers` says which language servers handle
-which files. `scopes` says how to start each of those servers for the files
-under a directory. `runners` holds the commands that start a server somewhere,
-such as in a container. To run servers on your machine, you only need the first
-two, since a server with no runner runs its command directly. heddle has no
-runners of its own. To run servers in Compose, for instance, you write a runner
-in a few lines of TOML, or copy one from [Example runners](#example-runners).
-An optional fourth table, `cache`, says where to keep
-[copies of files from the servers](#the-cache).
-An optional fifth, `trace`, names a file to [trace messages](#tracing-messages)
-to.
+This covers every key in the tables that
+[Configuring a repo](#configuring-a-repo) introduces.
 
 ### Server types and scopes
 
@@ -452,14 +448,26 @@ first.
 
 A scope is a directory relative to the repo root, with `.` for the root itself.
 It lists the server types it starts and how to start each one. For each server
-type that matches a file, heddle uses the longest scope that contains the
-file and lists that server type. If there isn't one, that server type doesn't
-handle the file.
+type that matches a file, heddle uses the deepest scope that contains the
+file and lists that server type, such as `services/api` over `.`. Since heddle
+picks a scope for each server type separately, one file can get ruby-lsp from
+`services/api` and RuboCop from `.`. If scopes list a server type but the
+file isn't under any of them, that server type doesn't handle it.
 
 A server type that no scope lists runs across the whole repo, as though the
 `.` scope listed it with no values of its own. Once any scope lists it, it
 runs only where scopes list it. `heddle check` prints the scopes each server
-type runs in, marking one that runs across the repo for that reason.
+type runs in, marking one that runs across the repo for that reason. Heddle
+doesn't warn you when a file doesn't match any of your server types, though.
+You just won't get any language features in it.
+
+`also` is the one exception to the deepest scope. A scope that lists a
+directory under `also` handles its files too, alongside the deepest scope that
+contains them, as [Shared code](#shared-code) describes. One server type can
+then have several backends for a file. In that case, a request that wants one
+answer goes through two steps. First, `priority` picks the server type, as above.
+Then, among that server type's backends for the file, the one whose scope
+sorts first alphabetically answers.
 
 heddle lays a scope's values over the server type's `boot` table, one key
 at a time. That lets you give the server's command once, on the server type,
@@ -523,7 +531,7 @@ service and RuboCop in the `lints` service.
 ### Shared code
 
 A directory that several services use, such as a gem kept in the repo, often
-sits outside every service's scope. Since the longest scope that contains a
+sits outside every service's scope. Since the deepest scope that contains a
 file wins, no scope's ruby-lsp would handle its files. `also` lists
 directories, relative to the repo root, whose files a scope's backend handles
 as well as its own. Its `paths` have to cover them, if it has any:
