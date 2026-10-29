@@ -25,6 +25,7 @@
             [heddle.normalise-test]
             [heddle.origin-test]
             [heddle.paths-test]
+            [heddle.pool-test]
             [heddle.process-test]
             [heddle.proxy-test]
             [heddle.readme-test]

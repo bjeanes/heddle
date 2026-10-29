@@ -14,6 +14,7 @@
   backend sends, then with nil once it stops. `connect-process` is the real
   connector. Tests use fake backends in the same process instead."
   (:require [clojure.java.io :as io]
+            [heddle.fetched :as fetched]
             [heddle.log :as log]
             [heddle.lsp :as lsp]
             [heddle.process :as process]
@@ -101,9 +102,9 @@
   ([spec timeouts]
    (merge default-timeouts
           timeouts
+          (fetched/fetching)
           {:spec spec
            :backend-id (new-id)
-           :fetches (atom {})
            ;; :stopped once the connection has closed, whatever the :status
            :state (atom {:status :starting
                          :queue []

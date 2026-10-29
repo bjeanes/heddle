@@ -9,6 +9,7 @@
             [clojure.string :as str]
             [heddle.log :as log]
             [heddle.paths :as paths]
+            [heddle.pool :as pool]
             [heddle.process :as process]
             [heddle.spec :as spec]
             [heddle.translate :as translate])
@@ -110,6 +111,14 @@
       (finally
         (.delete part)))))
 
+(def ^:private reads-at-once 6) ; for each backend
+
+(defn fetching
+  "The state a backend keeps for `fetch!`, to merge into it."
+  []
+  {:fetches (atom {})
+   :reads (pool/pool reads-at-once)})
+
 (defn- copy-of ^File [{:keys! [spec]} file]
   (io/file (str (:cache spec) file)))
 
@@ -146,31 +155,32 @@
 (defn fetch!
   "Copies each of `files`, as server paths, into the backend's cache unless the
   backend has copied it already. `backend` has its :spec (see heddle.spec), its
-  :backend-id, an atom under :fetches of a map from each file it has claimed
-  to a promise of its copy (see `claim!`), and how long each `read` may take
-  in :read-timeout-ms.
+  :backend-id, how long each `read` may take in :read-timeout-ms, and what
+  `fetching` returns: an atom under :fetches of a map from each file it has
+  claimed to a promise of its copy (see `claim!`), and the pool under :reads
+  that runs at most `reads-at-once` of the runner's `read` commands at once.
 
   Since the cache outlives the backend, a copy left by an earlier one is
   replaced in case the file has changed. Until then, this uses the earlier
   copy instead of waiting. If it can't be replaced, the earlier copy stays as
-  it was and this logs why.
+  it was and this logs why. Files with no copy are read before any copies are
+  replaced.
 
   If another call is copying a file that has no copy yet, this waits for it.
   The runner's `read` command runs in the scope's directory, as `start` does.
   Returns a map of each file that couldn't be copied to why."
-  [backend files]
+  [{:keys [reads] :as backend} files]
   (let [claims (vec (for [file (distinct files)
                           :let [[done mine?] (claim! backend file)]]
                       {:file file
                        :done done
                        :mine? mine?
-                       :copied? (.exists (copy-of backend file))}))
-        refreshes (filter #(and (:mine? %) (:copied? %)) claims)]
-    (when (seq refreshes)
-      (future (run! #(refresh! backend (:file %) (:done %)) refreshes)))
+                       :copied? (.exists (copy-of backend file))}))]
     (doseq [{:keys [file done mine? copied?]} claims
-            :when (and mine? (not copied?))]
-      (fetch-one! backend file done))
+            :when mine?]
+      (pool/submit! reads (not copied?) (if copied?
+                                          #(refresh! backend file done)
+                                          #(fetch-one! backend file done))))
     (into {}
           (for [{:keys [file done copied?]} claims
                 :when (not copied?)

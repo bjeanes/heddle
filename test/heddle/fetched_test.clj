@@ -21,17 +21,17 @@
   it's nil. The template runs in a directory of its own."
   [read]
   (let [dir (temp-dir)]
-    {:spec {:slot ["s" "."]
-            :repo dir
-            :dir dir
-            :root "/src"
-            :paths {"." "/src"}
-            :cache (temp-dir)
-            :templates (cond-> {"start" ["s"]} read (assoc "read" read))
-            :cfg {}}
-     :backend-id "heddle-1"
-     :fetches (atom {})
-     :read-timeout-ms 10000}))
+    (merge {:spec {:slot ["s" "."]
+                   :repo dir
+                   :dir dir
+                   :root "/src"
+                   :paths {"." "/src"}
+                   :cache (temp-dir)
+                   :templates (cond-> {"start" ["s"]} read (assoc "read" read))
+                   :cfg {}}
+            :backend-id "heddle-1"
+            :read-timeout-ms 10000}
+           (fetched/fetching))))
 
 (defn- cache-of [b]
   (get-in b [:spec :cache]))
@@ -48,7 +48,7 @@
 (defn- restarted
   "A new backend in place of `b`, sharing its cache."
   [b]
-  (assoc b :backend-id "heddle-2" :fetches (atom {})))
+  (merge b {:backend-id "heddle-2"} (fetched/fetching)))
 
 (defn- cache-root
   "The cache root that a config with `cache` chooses for the repo /code/shop,
