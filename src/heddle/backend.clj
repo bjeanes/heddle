@@ -103,7 +103,7 @@
           timeouts
           {:spec spec
            :backend-id (new-id)
-           :refreshed (atom #{})
+           :fetches (atom {})
            ;; :stopped once the connection has closed, whatever the :status
            :state (atom {:status :starting
                          :queue []
