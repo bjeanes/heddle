@@ -81,13 +81,15 @@ them, under "Pinned for later".
 
 ## Editors and agents
 
-- **There's no VS Code extension yet.**
+- **There's no VS Code extension of heddle's own.** The third-party Simple LSP
+  Client extension can start it, but doesn't turn off your usual servers. See
+  [VS Code](README.md#vs-code).
 - **Neovim needs the module to run servers' commands**, unless you use
   `--eager`. Neovim only runs commands announced at startup.
 - **Nobody has tried an MCP bridge with it yet.**
 - **It has only been tried with ruby-lsp and RuboCop**, in Docker Compose on
-  macOS, from Neovim 0.12 and from Claude Code's `LSP` tool through the
-  plugin.
+  macOS, from Neovim 0.12, from VS Code 1.143 through Simple LSP Client, and
+  from Claude Code's `LSP` tool through the plugin.
 
 ## Building and platforms
 

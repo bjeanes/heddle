@@ -102,10 +102,11 @@ clients miss the backends' features unless you use `--eager`, which
   checks one, `heddle config` prints what each scope ends up with, and
   `heddle languages` lists the languages it covers. To see every message,
   [trace them](#tracing-messages) to a file.
-- **Has a module for Neovim and a plugin for Claude Code.** The
-  [Neovim module](#neovim) keeps your usual servers from starting for the
-  languages heddle serves. The
+- **Works with [any editor](#any-editor) that can run a language server as a
+  command.** Your editor will still start its usual servers for the same files,
+  unless you turn them off. The [Neovim module](#neovim) does that for you. The
   [Claude Code plugin](#claude-code) puts heddle behind Claude's `LSP` tool.
+  VS Code needs [a third-party extension](#vs-code).
 
 ## Why you might use it
 
@@ -118,7 +119,6 @@ clients miss the backends' features unless you use `--eager`, which
   code actions into one answer.
 - **One config for the whole team.** The servers are defined once, in the
   repo. Whoever opens it gets the same servers, whichever editor they use.
-  (VS Code still needs an extension to start it, which doesn't exist yet.)
 - **Agents.** Claude Code uses heddle directly, through [its
   plugin](#claude-code), as the language server behind Claude's `LSP` tool.
   Other agents can reach it through an MCP bridge such as mcp-language-server,
@@ -141,8 +141,9 @@ clients miss the backends' features unless you use `--eager`, which
 
 - **It's brand new.** heddle is an early prototype. So far it has only been
   tried with ruby-lsp and RuboCop running in Docker Compose on macOS, from
-  Neovim 0.12, from Claude Code's `LSP` tool through the plugin, and from the
-  session driver in `dev/`. Expect rough edges.
+  Neovim 0.12, from VS Code 1.143 through Simple LSP Client, from Claude Code's
+  `LSP` tool through the plugin, and from the session driver in `dev/`. Expect
+  rough edges.
 - **It was built with AI.** Most of the code was written by Claude Code, an
   AI coding agent, with me directing the design. It has tests, but it hasn't
   had the scrutiny of a project that people have relied on for years.
@@ -764,6 +765,52 @@ Each choice has its trade-offs:
   repo, tools that search or watch the repo will see it too, unless they
   ignore it.
 
+## Any editor
+
+Any editor that can run a language server as a command, over its stdin and
+stdout, can run heddle. Configure heddle in it as a single language server:
+
+- The command is `heddle`, or `heddle --eager` for an editor that only uses
+  what a server announces at startup (see
+  [Starting servers eagerly](#starting-servers-eagerly)).
+- Its languages are the ones `heddle languages` prints for the repo. A server
+  type that matches files only by `globs` adds none to that list. Add the
+  language IDs of those files yourself.
+- The workspace is the repo root. heddle looks for `.heddle.toml` in the
+  workspace roots the editor names, then in the working directory the editor
+  started heddle in. It doesn't look in parent directories.
+
+Then turn off the editor's usual servers for those languages, in that repo.
+Otherwise, the editor starts them as well, on your machine, for the same files.
+You'd then get answers from both, such as two sets of diagnostics. The
+[Neovim module](#neovim) does this for you. In Claude Code, you turn the other
+plugins off, as
+[Enabling it only where you need it](#enabling-it-only-where-you-need-it)
+describes.
+
+### VS Code
+
+VS Code doesn't have a built-in way to run a language server as a command. The
+third-party [Simple LSP Client][2] extension can. It's one of several
+extensions that can do this. Another may suit you better. I've tried heddle
+through Simple LSP Client with VS Code 1.143. Add heddle to its
+`simpleLspClient.servers` setting, with `cmd` for the command and `filetypes`
+for the languages:
+
+```json
+{
+  "simpleLspClient.servers": {
+    "heddle": {
+      "cmd": ["heddle"],
+      "filetypes": ["ruby"]
+    }
+  }
+}
+```
+
+Open the repo root as the workspace folder. Then disable the extensions that
+start the usual servers, such as Ruby LSP, for that workspace.
+
 ## Neovim
 
 This needs Neovim 0.11 or newer, though I've only tried it with 0.12.6. The
@@ -1027,8 +1074,9 @@ likely to run into are:
   files, and no sooner than 30 s after it stopped.
 - Copies of files fetched from containers are read-only. Nothing cleans them
   up, wherever [the cache](#paths-and-fetched-files) keeps them.
-- There's no VS Code extension yet. The only release is `edge`, built from
-  `main`.
+- heddle has no VS Code extension of its own. [Simple LSP Client](#vs-code)
+  can start it, but you have to turn off the usual servers yourself.
+- The only release is `edge`, built from `main`.
 
 ## Licence
 
@@ -1037,3 +1085,4 @@ The Neovim module, lua/heddle.lua, is under the [MIT License](LICENSE-MIT)
 instead, so you can copy it into your own Neovim config.
 
 [1]: https://github.com/isaacphi/mcp-language-server
+[2]: https://marketplace.visualstudio.com/items?itemName=wdomitrz.simple-lsp-client
