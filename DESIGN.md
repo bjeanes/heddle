@@ -650,6 +650,16 @@ VS Code and MCP bridges, give the proxy no hook like that. Instead, when a
 backend sends back a location in a fetched file, the proxy runs `read` for it
 _before_ forwarding the reply. The client can then open it like any other file.
 
+An answer can refer to hundreds of fetched files, such as a definition found
+in every installed gem. Since each `read` starts a process, often inside a
+container, the proxy runs up to six at once for each backend. It handles
+each response from a backend on a thread of its own, so that one slow answer
+doesn't hold up the others. Notifications and requests from a backend are
+still handled one at a time, in the order the backend sent them. For example,
+the client sees a backend's diagnostics and progress in the order the backend
+reported them. Since these may refer to fetched files too, they wait for
+their files to be fetched.
+
 The cache directory is `<root>/heddle/<repo>/<server type>/<scope>/=`. A
 fetched file's copy is at its server path under that. For example, `ruby-lsp` in
 `services/api` keeps `/usr/lib/ruby/set.rb` at
@@ -708,12 +718,15 @@ otherwise make a directory named `~` in the repo.
 
 Copies persist across restarts. However, the container's libraries may have
 changed since an earlier backend fetched them. So, each backend fetches a file
-again the first time it needs it, then reuses that copy until it stops. The
-new copy is written beside the old one under a name of its own, then renamed
-over it. A client reading the file, possibly through another proxy, sees
-either the old copy or the new one. If the fetch fails, the old copy stays,
-since a stale file is more use to the client than a location that leads
-nowhere.
+again the first time it needs it, then reuses that copy until it stops. Since
+gem paths include their versions, a file at a given path rarely changes. The
+old copy is very likely still right. So, the proxy answers with it straight
+away and fetches the file again in the background. Fetches of files that have
+no copy yet go first. The new copy is written beside the old one under a name
+of its own, then renamed over it. A client reading the file, possibly through
+another proxy, sees either the old copy or the new one. If the fetch fails,
+the old copy stays and the proxy logs why. A stale file is more use to the
+client than a location that leads nowhere.
 
 ### Failures
 
@@ -742,11 +755,11 @@ This is separate from `--eager`'s 30 s wait. A backend still starting when the
 proxy answers `initialize` keeps starting, and fails later if it runs out of
 time.
 
-A `read` gets 10 s. Fetching runs on the thread that handles the backend's
-messages, so a hung `read` would hold up everything else the backend sends,
-diagnostics included. Copying one file out of a running container usually
-takes well under a second. A `read` that runs out of time is killed and
-reported like any other failed fetch.
+A `read` gets 10 s. A hung `read` would hold up the answer that is waiting for
+it. If a notification such as `publishDiagnostics` is waiting for it, the
+backend's later notifications and requests wait too. Copying one file out of
+a running container usually takes well under a second. A `read` that runs out
+of time is killed and reported like any other failed fetch.
 
 When none of the backends that handle a file is running, because some have
 failed and the rest never started, the proxy answers every request about the
