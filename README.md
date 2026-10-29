@@ -84,8 +84,9 @@ clients miss the backends' features unless you use `--eager`, which
 - **Translates paths and fetches files.** When a server points at a file that
   only exists on its side, such as an installed gem, heddle copies it to
   [the cache](#the-cache) for you to open.
-- **Runs each command on a backend that offers it**, and lists a command once
-  when several backends register it.
+- **Runs each LSP command on a backend that offers it**, and lists a command
+  once when several backends register it. An LSP command is an action that a
+  server offers the client, such as the fix behind a code action.
 - **Syncs documents the way each server asks**, with the full text or an
   incremental edit on each change.
 - **Starts servers when you first open one of their files**, or all up front
@@ -101,8 +102,9 @@ clients miss the backends' features unless you use `--eager`, which
   checks one, `heddle config` prints what each scope ends up with, and
   `heddle languages` lists the languages it covers. To see every message,
   [trace them](#tracing-messages) to a file.
-- **Has clients for Neovim and Claude Code.** The [Neovim module](#neovim)
-  keeps your usual servers from starting for the languages heddle serves. The
+- **Has a module for Neovim and a plugin for Claude Code.** The
+  [Neovim module](#neovim) keeps your usual servers from starting for the
+  languages heddle serves. The
   [Claude Code plugin](#claude-code) puts heddle behind Claude's `LSP` tool.
 
 ## Why you might use it
@@ -126,8 +128,8 @@ clients miss the backends' features unless you use `--eager`, which
   works from the agent's first request.
 - **A containerised or remote toolchain, even for one service.** The app runs
   in Docker, in a Nix shell or over SSH, while your editor stays on the host.
-  You write a runner that wraps the command, such as `docker compose exec`,
-  `nix develop --command` or `ssh`.
+  You write a runner that wraps the server's command, such as
+  `docker compose exec`, `nix develop --command` or `ssh`.
   Since heddle maps paths between the two sides and fetches files that only
   exist on the server's side, go-to-definition keeps working inside your
   installed packages.
@@ -217,7 +219,7 @@ stands then.
 
 ## Configuring a repo
 
-The proxy looks for `.heddle.toml` at the root of the workspace your
+heddle looks for `.heddle.toml` at the root of the workspace your
 editor opens, unless you [give it a config from elsewhere](#using-a-config-from-elsewhere).
 The smallest one names a server type, which files it handles, and how to start
 it:
@@ -230,8 +232,8 @@ languages = ["ruby"]
 boot = { command = ["bundle", "exec", "ruby-lsp"] }
 ```
 
-With nothing else, the proxy runs that command on your machine, for the whole
-repo. To run it differently for the files under a directory, such as in a
+With nothing else, heddle runs the server's command on your machine, for the
+whole repo. To run it differently for the files under a directory, such as in a
 container, give it a scope, and a runner to start it there. Once a scope names
 a server type, the server type runs only where scopes name it. For one Ruby
 service in Compose, that looks like this:
@@ -259,7 +261,7 @@ read = ["{cfg:compose}", "exec", "-T", "{cfg:service}", "cat", "{read:file}"]
 [Runners](#runners) covers what goes in one.
 [Example runners](#example-runners) has more to copy.
 
-Since the proxy doesn't start containers itself, bring them up first with
+Since heddle doesn't start containers itself, bring them up first with
 `docker compose up --detach`.
 
 To check a config, run `heddle check` from the repo root, or give it the
@@ -334,10 +336,10 @@ Editors and bridges run `heddle` on its own, or with `--eager`. Either
 way, it's short for `heddle serve`, which speaks LSP over stdin and
 stdout and serves every server type in the config. To serve only some of them,
 name them after `serve`, as in `heddle serve ruby-lsp rubocop`. Without
-the `serve`, a name would be taken for a command. Given server types after its
-directory, `languages` only prints the languages of those. If one of them isn't
-in the config, `languages` fails, whereas `serve` warns once the editor
-connects and serves the rest.
+the `serve`, a name would be taken for one of heddle's subcommands, such as
+`check`. Given server types after its directory, `languages` only prints the
+languages of those. If one of them isn't in the config, `languages` fails,
+whereas `serve` warns once the editor connects and serves the rest.
 
 If there's no `.heddle.toml`, `serve` fails the editor's `initialize` request
 with an error saying where it looked. If the config is invalid, or has no
@@ -382,7 +384,7 @@ sends. `heddle serve --trace FILE` appends every LSP message to FILE. That
 covers what the client sends heddle, what heddle sends the client, and what
 heddle sends each server or receives from it. Messages to and from a server
 have paths as the server sees them. Setting `HEDDLE_TRACE=FILE` in heddle's
-environment does the same, for clients whose config makes arguments awkward.
+environment does the same, for clients whose settings make arguments awkward.
 
 Each line of FILE is a JSON object with the `time` in milliseconds since the
 epoch, the `message`, and who it came `from` or went `to`. That's either
@@ -412,16 +414,16 @@ config.
 
 ## Starting servers eagerly
 
-By default, the proxy starts each server the first time you open one of its
+By default, heddle starts each server the first time you open one of its
 files. That keeps an editor from starting every container's server when you
-only open one file. However, until then, the proxy can't tell the client
+only open one file. However, until then, heddle can't tell the client
 about that server's features, and workspace symbol search doesn't cover it.
 
 `heddle --eager` (or `heddle serve --eager ruby-lsp`, naming
 server types as usual) starts every server in the config as soon as the client
 connects, and waits up to 30 s for them before finishing its handshake. The
-client then learns every feature and command up front. Use it for agents, and
-for clients that only use what a server announces at startup. A server that
+client then learns every feature and LSP command up front. Use it for agents,
+and for clients that only use what a server announces at startup. A server that
 takes longer joins when it's ready, as it would without the flag. A server
 that fails to start is reported as usual, and starts again the next time you
 open one of its files.
@@ -450,7 +452,7 @@ first.
 
 A scope is a directory relative to the repo root, with `.` for the root itself.
 It lists the server types it starts and how to start each one. For each server
-type that matches a file, the proxy uses the longest scope that contains the
+type that matches a file, heddle uses the longest scope that contains the
 file and lists that server type. If there isn't one, that server type doesn't
 handle the file.
 
@@ -459,10 +461,10 @@ A server type that no scope lists runs across the whole repo, as though the
 runs only where scopes list it. `heddle check` prints the scopes each server
 type runs in, marking one that runs across the repo for that reason.
 
-The proxy lays a scope's values over the server type's `boot` table, one key
-at a time. That lets you give the command once, on the server type, and only
-say where it runs in each scope. Three keys in the result belong to the proxy.
-`runner` names the runner to use. Without one, the proxy runs `command`
+heddle lays a scope's values over the server type's `boot` table, one key
+at a time. That lets you give the server's command once, on the server type,
+and only say where it runs in each scope. Three keys in the result belong to heddle.
+`runner` names the runner to use. Without one, heddle runs `command`
 directly, on your machine. `paths` maps directories in the repo to the
 absolute directories the server sees, such as where a container mounts them.
 `also` lists directories outside the scope for the server to handle too, as
@@ -472,7 +474,7 @@ is a value for the runner's templates.
 Setting a key to `false` unsets it, since TOML has no null. Say the server
 type's `boot` runs it in Compose with `paths = { "." = "/srv" }`. A scope that
 runs it on your machine instead, with `runner = false`, needs `paths = false`
-as well. Otherwise, the proxy would still translate its paths to `/srv`. In the
+as well. Otherwise, heddle would still translate its paths to `/srv`. In the
 same way, a `false` in `boot` unsets a value from the runner's `defaults`.
 `heddle config` prints what each scope ends up with, and where each of its
 values came from.
@@ -548,22 +550,22 @@ combined go to both. When both report the same diagnostic, you see it once.
 ### Runners
 
 A runner is a set of command templates. Each template is a list of arguments,
-which the proxy runs directly, without a shell. Every template runs with the
+which heddle runs directly, without a shell. Every template runs with the
 scope's directory as its working directory.
 
 - `start` starts the server, which then speaks LSP over its stdin and stdout.
-  Every runner needs one. The proxy runs it the first time you open a file the
+  Every runner needs one. heddle runs it the first time you open a file the
   backend handles.
-- `prepare` is optional. If the runner has one, the proxy runs it to
+- `prepare` is optional. If the runner has one, heddle runs it to
   completion before each `start`, for example to start a container for the
   server to run in. If it fails, the backend doesn't start. A backend has
   120 s to start, which covers `prepare` as well as the server answering
   `initialize`, so `prepare` can't take all of it.
-- `read` is optional. It prints a file from the server's side. The proxy runs
+- `read` is optional. It prints a file from the server's side. heddle runs
   it when a server refers to a file that `paths` doesn't cover, such as an
   installed gem, to copy the file out for you to open. Without it, you can't
   open those files. Each `read` has 10 s to finish.
-- `defaults` is optional. It gives values for the templates. The proxy lays
+- `defaults` is optional. It gives values for the templates. heddle lays
   the server type's `boot` table over them, then the scope's values, one key at
   a time. Either can override a default, or unset it with `false`. `defaults`
   can also give `paths`, which the boot config can override or unset in the
@@ -580,6 +582,12 @@ Templates draw on values through placeholders:
 | `{read:file}`        | the file to print, as the server sees it (only in `read`)        |
 | `{proxy:backend_id}` | an ID unique to the backend, safe as a container name            |
 
+The part before the colon, its namespace, says whose value it is, or whose
+view of a path. A `client:` path is the path as the client sees it, on your
+machine. A `server:` path is the path as the server sees it. `proxy:` means
+Heddle, which makes up its values, such as the backend's ID. A `read:` value
+belongs to the `read` template, which is the only one that can use it.
+
 A `{cfg:…}` value can be a string or a list of strings. The other placeholders
 are always a single string. Since there's no shell to split a string into
 words, a list is how you pass several arguments. A list has to make up a whole argument
@@ -587,7 +595,7 @@ of the template, and its items become separate arguments. An empty list leaves
 the argument out. A `{cfg:…}` value can itself use the other placeholders, as
 in `"{client:repo}:/src"`, though not another `{cfg:…}`.
 
-When the proxy loads the config, it checks every scope against its runner. It
+When heddle loads the config, it checks every scope against its runner. It
 reports a value the runner needs but nobody gives, an unknown placeholder, or
 `paths` that don't cover the scope's directory or a directory in its `also`. It
 warns about a value that the runner's templates never use, which is often a
@@ -619,9 +627,10 @@ mounted at `/src`, then runs `bundle exec ruby-lsp` in it from
 `/src/tools/cli`. Since `docker run --detach` returns once the container has
 started, the container is ready by the time `start` runs.
 
-However, the proxy has no teardown step yet. When the backend exits, the
-container keeps running until you `docker stop` it. Only then does `--rm`
-remove it.
+Heddle doesn't stop the container afterwards, though. When the backend exits,
+the container keeps running until you `docker stop` it. Only then does `--rm`
+remove it. [KNOWN-ISSUES.md](KNOWN-ISSUES.md#starting-stopping-and-failures)
+mentions a `stop` template, pinned for later, that would cover this.
 
 A runner is also a place to say things once that every scope using it shares.
 Where a Compose project mounts the repo is a fact about that project, for
@@ -690,7 +699,7 @@ name.
 ### The cache
 
 When a server points you at a file that `paths` doesn't cover, such as an
-installed gem, the proxy copies it out with the runner's `read` for you to
+installed gem, heddle copies it out with the runner's `read` for you to
 open. It keeps those copies under `<root>/heddle/<repo>/`, where `<root>`
 is the system's temp directory (`TMPDIR`) unless the `cache` table says
 otherwise. `<repo>` is the repo directory's name and a hash of its path, which
@@ -705,9 +714,9 @@ until then.
 - `xdg = true` follows the [XDG Base Directory spec](https://specifications.freedesktop.org/basedir-spec/latest/). The root is
   `XDG_CACHE_HOME` if it's set to an absolute path, and `~/.cache` otherwise.
   It works the same on every OS, macOS included. If `HOME` isn't usable
-  either, the proxy warns you and uses the temp directory.
+  either, heddle warns you and uses the temp directory.
 - `env` names an environment variable that holds the root. If the variable is
-  unset, empty or a relative path, the proxy warns you and uses the temp
+  unset, empty or a relative path, heddle warns you and uses the temp
   directory.
 - `path` gives the root, either absolute or relative to the directory holding
   the config. As `~` isn't expanded, use `xdg` or `env` for a directory in your
@@ -721,12 +730,12 @@ Each choice has its trade-offs:
   new cache each time and leaves the old ones behind.
 - **`xdg = true`** is the one I'd recommend, since it stays put across shells
   and needs no setup on anyone's machine. That makes it a good fit for a config
-  the whole team shares. Nothing sweeps it, though. Since the proxy only copies
+  the whole team shares. Nothing sweeps it, though. Since heddle only copies
   files that servers point you at, and replaces each copy rather than adding
   another, it stays small. However, it does stay.
 - **An environment variable** suits a root that differs from machine to
   machine. Everyone who uses the config has to set it where their editor will
-  inherit it, or the proxy will warn and use the temp directory.
+  inherit it, or heddle will warn and use the temp directory.
 - **An absolute path** is the same for everyone who uses the config. That's
   awkward in a config checked into the repo, since machines lay out their
   directories differently.
@@ -756,45 +765,46 @@ vim.opt.runtimepath:append('/path/to/heddle')
 require('heddle').setup()
 ```
 
-`setup()` configures and enables a `heddle` client, which only starts in
-a repo with a `.heddle.toml`. A fetched file, such as a gem that go-to-definition
-led to, belongs to the repo whose heddle fetched it. The module finds that repo
-from the `.heddle-repo` file in the copy's cache directory. The copy then shares
-the repo's client. Your other servers stay out of it, as they do in the repo.
+`setup()` adds and enables a Neovim LSP config named `heddle`. Neovim then
+starts heddle only in a repo with a `.heddle.toml`. A fetched file, such as a
+gem that go-to-definition led to, belongs to the repo whose heddle fetched it.
+The module finds that repo from the `.heddle-repo` file in the copy's cache
+directory. The copy then shares the repo's client. Your other servers stay out
+of it, as they do in the repo.
 
 `setup()` takes these options:
 
-- `cmd` runs the proxy, and defaults to `{ 'heddle' }`. Its first item
-  has to be the proxy itself, rather than a wrapper such as `nix run`, since
+- `cmd` runs heddle, and defaults to `{ 'heddle' }`. Its first item
+  has to be heddle itself, rather than a wrapper such as `nix run`, since
   the module runs it with `languages` too.
-- `keep` lists other clients, by name, that should start as usual.
+- `keep` lists other LSP configs, by name, whose servers should start as usual.
 
-Since the module finds a repo by its `.heddle.toml`, it won't start the client,
+Since the module finds a repo by its `.heddle.toml`, it won't start heddle,
 or stop your other servers, in a repo whose config
-[lives elsewhere](#using-a-config-from-elsewhere). For one of those, configure
-the client yourself, with `root_markers` that fit the repo and `--config` in
-`cmd`.
+[lives elsewhere](#using-a-config-from-elsewhere). For one of those, write the
+Neovim LSP config for heddle yourself, with `root_markers` that fit the repo
+and `--config` in `cmd`.
 
 In a repo with a config, Neovim would otherwise also start your usual servers
 for the same files, on the host. To prevent that, the module runs
 `heddle languages` (with the program from `cmd`) to ask which languages
-the proxy serves, once per repo. If `cmd` names server types after `serve`,
+heddle serves, once per repo. If `cmd` names server types after `serve`,
 only their languages count.
-Then, for a file whose filetype is one of those, it stops any other client
+Then, for a file whose filetype is one of those, it stops any other server
 from starting. Your other configs are left alone, as are the same servers
-everywhere else. If the proxy can't answer, the module warns once for that
+everywhere else. If heddle can't answer, the module warns once for that
 repo and lets your servers start as usual.
 
-Since Neovim has no hook that runs before a client starts, the module does
+Since Neovim has no hook that runs before a server starts, the module does
 this by wrapping `vim.lsp.start`.
 
-The module also lets Neovim run backends' code actions and other commands.
-Neovim only runs the commands a server lists when it starts, but the proxy
-learns them from its backends later. The module sends the proxy any command
+The module also lets Neovim run backends' code actions and other LSP
+commands. Neovim only runs the commands a server lists when it starts, but
+heddle learns them from its backends later. The module sends heddle any command
 that Neovim doesn't run itself.
 
-With `--eager`, the proxy lists every command when it starts, so Neovim can
-run them without the module's help. You can then configure the client
+With `--eager`, heddle lists every command when it starts, so Neovim can
+run them without the module's help. You can then write the LSP config
 yourself and skip the module, or keep using the module with
 `cmd = { 'heddle', '--eager' }`. Either works. The module still covers
 the commands of any server that took longer than 30 s to start.
@@ -807,10 +817,10 @@ vim.lsp.enable({ 'ruby_lsp', 'rubocop' }, false)
 ```
 
 However, that applies to the whole session, and only if Neovim started in that
-repo. You'll also need the `heddle` config from
-[`lua/heddle.lua`](lua/heddle.lua) to run commands.
+repo. You'll also need the Neovim LSP config for `heddle` from
+[`lua/heddle.lua`](lua/heddle.lua) to run LSP commands.
 
-The proxy logs to stderr, which Neovim writes to its LSP log
+heddle logs to stderr, which Neovim writes to its LSP log
 (`:lua vim.cmd.edit(vim.lsp.log.get_filename())`).
 
 To check the whole setup against the monorepo example, bring up its
