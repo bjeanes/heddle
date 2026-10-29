@@ -23,6 +23,53 @@ to pass between, much as heddle picks out the servers that match each file.
 [docs/adr](docs/adr/README.md) records the decisions behind it, and what else
 was considered.
 
+## How it fits together
+
+Normally, an editor runs each language server itself. It starts the server as
+a subprocess and talks LSP to it over the server's stdin and stdout. The first
+message is `initialize`, in which the editor names the workspace it opened. The
+server answers with the features it offers, such as hover, completion and
+code actions. The editor then tells it about each file you open and change,
+and asks it about them.
+
+heddle takes that server's place. Your editor or agent, which I'll call the
+client, starts `heddle` as though it were one ordinary language server. heddle
+reads the repo's config, then starts the real servers behind it:
+
+```mermaid
+flowchart LR
+  client["editor or agent"] --> heddle
+  heddle -- "compose runner" --> api["backend: ruby-lsp for services/api, in the api container"]
+  heddle -- "compose runner" --> billing["backend: ruby-lsp for services/billing, in the billing container"]
+  heddle -- "no runner" --> root["backend: rubocop for ., on your machine"]
+```
+
+The config names a few kinds of thing, which the rest of this README uses:
+
+- A **server type** is a kind of language server, such as ruby-lsp, and which
+  files it handles. You name each one in the config.
+- A **scope** is a directory in the repo, such as a service's, and how each
+  server type should be started for the files under it.
+- A **backend** is one running server that heddle started, through a runner or
+  directly, for one server type in one scope. Two Ruby services with a scope
+  each get two ruby-lsp backends, each a process of its own.
+- A **runner** is a set of command templates that start a server somewhere,
+  such as with `docker compose exec`. Without a runner, Heddle runs the
+  server's command directly on your machine.
+
+By default, heddle answers `initialize` itself, before it starts any backends.
+When you open a file, it starts the backends for that file, if they aren't
+running yet. LSP lets a server register more features with the client after
+`initialize`. As each backend starts, heddle registers that backend's features
+for its files. From then on, heddle sends a request that wants one answer,
+such as hover, to one of the file's backends. It sends the rest to all of them
+and combines their answers.
+
+Some clients only use the features a server announced in reply to
+`initialize`. Since Heddle answers before any backend has started, those
+clients miss the backends' features unless you use `--eager`, which
+[Starting servers eagerly](#starting-servers-eagerly) covers.
+
 ## What it does
 
 - **Routes each file by what it is and where it is.** A file goes to every
