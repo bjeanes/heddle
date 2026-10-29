@@ -70,6 +70,12 @@ Some clients only use the features a server announced in reply to
 clients miss the backends' features unless you use `--eager`, which
 [Starting servers eagerly](#starting-servers-eagerly) covers.
 
+Each client starts a heddle of its own. Each heddle starts its own backends,
+which it shares with no other heddle. Say your editor and Claude Code both have
+the same repo open, and both have used ruby-lsp in `services/api`. Two
+ruby-lsps then run for that scope, one for each client. With the `docker-run`
+runner, that also means two containers.
+
 ## What it does
 
 - **Routes each file by what it is and where it is.** A file goes to every
@@ -92,8 +98,8 @@ clients miss the backends' features unless you use `--eager`, which
 - **Starts servers when you first open one of their files**, or all up front
   with [`--eager`](#starting-servers-eagerly).
 - **Restarts a backend that fails or stops** the next time you open one of its
-  files, and no sooner than 30 s after. heddle tells you why and withdraws its
-  diagnostics.
+  files, and no sooner than 30 s after. heddle shows you a message saying why,
+  and withdraws its diagnostics.
 - **Runs servers on your machine, or wherever a command can reach.** A
   [runner](#runners) is a few lines of TOML that start a server somewhere else,
   such as in Compose, Docker, a Nix shell or over SSH. There are
@@ -222,6 +228,8 @@ stands then.
 
 heddle looks for `.heddle.toml` at the root of the workspace your
 editor opens, unless you [give it a config from elsewhere](#using-a-config-from-elsewhere).
+It reads the config once, when the client sends `initialize`. After you change
+it, restart heddle from your editor, or restart the editor.
 
 The config has a table each for the server types, scopes and runners that
 [How it fits together](#how-it-fits-together) describes, named `servers`,
@@ -268,7 +276,14 @@ read = ["{cfg:compose}", "exec", "-T", "{cfg:service}", "cat", "{read:file}"]
 [Example runners](#example-runners) has more to copy.
 
 Since heddle doesn't start containers itself, bring them up first with
-`docker compose up --detach`.
+`docker compose up --detach`. If a service isn't running when you open one of
+its files, its backend fails to start. heddle then tells you and tries again
+later, as it does for [any backend that fails](#what-it-does).
+
+Instead of bringing the containers up yourself, you can give the runner a
+[`prepare`](#runners) that runs `docker compose up --detach` for you. Heddle
+doesn't stop what `prepare` starts, though, as
+[KNOWN-ISSUES.md](KNOWN-ISSUES.md#starting-stopping-and-failures) notes.
 
 To check a config, run `heddle check` from the repo root, or give it the
 root as an argument. It prints the config's errors and warnings, and exits
@@ -691,11 +706,14 @@ read = ["docker", "exec", "{proxy:backend_id}", "cat", "{read:file}"]
 
 Every one of them needs a `command`.
 
-- `compose` runs it in a running Compose `service`. To pass Compose flags such
-  as `--file`, set `compose`, which defaults to `["docker", "compose"]`.
-- `docker-exec` runs it in a running `container`.
+- `compose` runs it in a running Compose `service`. Use it if you bring the
+  app up with `docker compose up`. To pass Compose flags such as `--file`, set
+  `compose`, which defaults to `["docker", "compose"]`.
+- `docker-exec` runs it in a running `container`. Use it for a container that
+  you start some other way.
 - `docker-run` starts a new container from `image` for each backend, and
-  removes it when the server exits. Since `paths` only translates paths, you
+  removes it when the server exits. Use it if there's an image with the
+  toolchain, but nothing running. Since `paths` only translates paths, you
   mount the repo yourself with `args`, as in
   `args = ["--volume", "{client:repo}:/src"]`, repeating what `paths` says.
 
