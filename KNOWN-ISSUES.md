@@ -75,7 +75,7 @@ them, under "Pinned for later".
   system's temp directory. Tools such as `nix develop` give each shell a new
   one, which leaves an old cache behind each time. The `cache` table can keep
   them somewhere stable, such as `xdg = true`, but nothing sweeps that either.
-  See [The cache](README.md#the-cache).
+  See [Paths and fetched files](README.md#paths-and-fetched-files).
 - **A runner that uses `docker run` needs its mounts listed twice**, once in
   its arguments and again in `paths`.
 

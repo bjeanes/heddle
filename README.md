@@ -83,7 +83,7 @@ clients miss the backends' features unless you use `--eager`, which
 - **Searches workspace symbols across every server** that's running.
 - **Translates paths and fetches files.** When a server points at a file that
   only exists on its side, such as an installed gem, heddle copies it to
-  [the cache](#the-cache) for you to open.
+  [the cache](#paths-and-fetched-files) for you to open.
 - **Runs each LSP command on a backend that offers it**, and lists a command
   once when several backends register it. An LSP command is an action that a
   server offers the client, such as the fix behind a code action.
@@ -228,8 +228,8 @@ The config has a table each for the server types, scopes and runners that
 need `runners`. Since Heddle doesn't come with any runners, you write one to
 run servers in Compose, for instance, in a few lines of TOML, or copy one from
 [Example runners](#example-runners). Two optional tables, `cache` and `trace`,
-say where to keep [copies of files from the servers](#the-cache) and which file
-to [trace messages](#tracing-messages) to.
+say where to keep [copies of files from the servers](#paths-and-fetched-files)
+and which file to [trace messages](#tracing-messages) to.
 
 At a minimum, you name a server type, the files it handles, and how to start
 it:
@@ -569,10 +569,10 @@ scope's directory as its working directory.
   server to run in. If it fails, the backend doesn't start. A backend has
   120 s to start, which covers `prepare` as well as the server answering
   `initialize`, so `prepare` can't take all of it.
-- `read` is optional. It prints a file from the server's side. heddle runs
-  it when a server refers to a file that `paths` doesn't cover, such as an
-  installed gem, to copy the file out for you to open. Without it, you can't
-  open those files. Each `read` has 10 s to finish.
+- `read` is optional. It prints a file from the server's side. heddle runs it
+  when a server points you at a file that `paths` doesn't cover, and keeps
+  what it prints in [the cache](#paths-and-fetched-files) for you to open.
+  Each `read` has 10 s to finish.
 - `defaults` is optional. It gives values for the templates. heddle lays
   the server type's `boot` table over them, then the scope's values, one key at
   a time. Either can override a default, or unset it with `false`. `defaults`
@@ -704,11 +704,24 @@ Every one of them needs a `command`.
 find it, and keeps two editors running the same config from fighting over one
 name.
 
-### The cache
+### Paths and fetched files
+
+A server only knows a file by its path where the server runs. With the `paths`
+from [the first example](#configuring-a-repo), `services/api/lib/greeting.rb`
+is `/app/lib/greeting.rb` in the `api` container. heddle translates the paths
+in every message between the client and a server through the scope's `paths`,
+in both directions. The client and the server then each see paths that exist
+for them.
 
 When a server points you at a file that `paths` doesn't cover, such as an
-installed gem, heddle copies it out with the runner's `read` for you to
-open. It keeps those copies under `<root>/heddle/<repo>/`, where `<root>`
+installed gem, there's nothing on your machine for the editor to open. Before
+heddle passes the server's answer on, it copies the file out with the runner's
+`read`, and gives the client the copy's path instead. Without a `read`, you
+can't open those files. Since an edit to a copy would never reach the server,
+heddle makes each copy read-only. A file that a server points you at is only
+editable if an entry in `paths` covers it.
+
+heddle keeps those copies under `<root>/heddle/<repo>/`, where `<root>`
 is the system's temp directory (`TMPDIR`) unless the `cache` table says
 otherwise. `<repo>` is the repo directory's name and a hash of its path, which
 keeps apart the caches of repos sharing a root. Under it, each copy is at
@@ -957,8 +970,8 @@ Claude Code drops go-to-definition results that point into a git-ignored
 directory. I confirmed from a [trace](#tracing-messages) that heddle had
 returned the location. Hover still showed it as a link. Since a cache in the
 repo has to be ignored, Claude can only follow a server into an installed gem
-when [the cache](#the-cache) is outside the repo. `xdg = true` keeps it in
-`~/.cache/heddle`:
+when [the cache](#paths-and-fetched-files) is outside the repo. `xdg = true`
+keeps it in `~/.cache/heddle`:
 
 ```toml
 [cache]
@@ -1013,7 +1026,7 @@ likely to run into are:
 - If a backend stops, it starts again the next time you open one of its
   files, and no sooner than 30 s after it stopped.
 - Copies of files fetched from containers are read-only. Nothing cleans them
-  up, wherever [the cache](#the-cache) keeps them.
+  up, wherever [the cache](#paths-and-fetched-files) keeps them.
 - There's no VS Code extension yet. The only release is `edge`, built from
   `main`.
 
