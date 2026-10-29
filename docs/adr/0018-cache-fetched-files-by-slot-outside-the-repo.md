@@ -1,6 +1,7 @@
 # 0018. Cache fetched files by slot, outside the repo
 
-Status: Accepted, 2026-10-26
+Status: Accepted, 2026-10-26. Amended by
+[0021](0021-fetch-files-without-holding-up-answers.md).
 
 ## Context
 
