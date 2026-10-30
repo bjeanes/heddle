@@ -276,6 +276,13 @@ start = ["{cfg:compose}", "exec", "-T", "--workdir", "{server:scope}", "{cfg:ser
 read = ["{cfg:compose}", "exec", "-T", "{cfg:service}", "cat", "{read:file}"]
 ```
 
+A `{cfg:NAME}` placeholder takes the value of the key `NAME`, whether it's set
+in the scope, in the server type's `boot`, or in the runner's `defaults`. Any
+key works, apart from the three that
+[belong to Heddle](#server-types-and-scopes). `compose` is an ordinary value
+like `service`, which the runner gives a default. Sharing the runner's name
+doesn't make it special.
+
 [Runners](#runners) covers what goes in one.
 [Example runners](#example-runners) has more to copy.
 
