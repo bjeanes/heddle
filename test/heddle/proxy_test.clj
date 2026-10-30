@@ -528,6 +528,29 @@ read = ['cat', '{read:file}']
       (is (= (lsp/response 9 nil) (from-proxy t)))
       (is (= 1 (count (received t ["lint" "."] "custom/request")))))))
 
+(deftest opening-a-fetched-copy-before-its-backend-starts
+  (let [respond (fn [_ {:strs [id method]}]
+                  (case method
+                    "initialize" [(lsp/response id {"capabilities" {"hoverProvider" true}})]
+                    "textDocument/hover" [(lsp/response id {"contents" "Rainbow"})]
+                    nil))
+        t (start :respond respond)
+        _ (initialize! t {})
+        cache (get-in @(:state (:proxy t)) [:session :specs ["ruby" "api"] :cache])
+        copy (str "file://" cache "/gems/rainbow.rb")
+        uris-received #(mapv (fn [msg] (get-in msg ["params" "textDocument" "uri"]))
+                             (received t ["ruby" "api"] %))]
+    (client! t (lsp/notification "textDocument/didOpen"
+                                 {"textDocument" {"uri" copy "languageId" "ruby" "version" 1 "text" ""}}))
+    (testing "starts only the backend whose cache holds it, and opens its server path there"
+      (is (eventually #(= ["file:///gems/rainbow.rb"] (uris-received "textDocument/didOpen"))))
+      (is (= [["ruby" "api"]] (keys @(:received t)))))
+    (testing "and sends it requests about it"
+      (client! t (lsp/request 1 "textDocument/hover" {"textDocument" {"uri" copy}
+                                                      "position" {"line" 0 "character" 0}}))
+      (is (= (lsp/response 1 {"contents" "Rainbow"}) (from-proxy t)))
+      (is (= ["file:///gems/rainbow.rb"] (uris-received "textDocument/hover"))))))
+
 (deftest opening-a-file-after-starting-backends-eagerly
   (let [respond (fn [_ {:strs [id method]}]
                   (case method

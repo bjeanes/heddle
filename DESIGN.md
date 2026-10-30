@@ -466,6 +466,12 @@ encoding every backend is guaranteed to accept, the proxy picks it.
 The proxy forwards `didOpen`, `didChange`, `didSave` and `didClose` only to the
 backends that handle the file.
 
+The copy of a fetched file is handled by the backend of the server type and
+scope whose cache directory holds it (see "Paths"). Since the cache outlives
+the backend, the copy can be the first file the client opens, such as when an
+editor restarts with it open. Opening it then starts that backend, as opening
+a file in its scope would.
+
 The proxy asks the client for the full contents of a file on every change, so
 that it always has each open file's text. I had read the spec as allowing a
 change with the full contents whatever kind of sync a backend asked for.

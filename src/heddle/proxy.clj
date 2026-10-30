@@ -538,8 +538,7 @@
 ;; Documents
 
 (defn- handlers [proxy uri language]
-  (let [{:keys [session registry]} @(:state proxy)]
-    (routing/handlers session (:backends registry) uri language)))
+  (routing/handlers (:session @(:state proxy)) uri language))
 
 (defn- opened-in
   "The live backends that have been sent `didOpen` for the file at `uri`,
