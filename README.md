@@ -1,5 +1,9 @@
 # heddle
 
+> A heddle is the part of a loom that lifts _selected_ warp threads for the
+> weft to pass between. Heddle does much the same for language servers, picking
+> out the ones that match each file in a repo.
+
 Editors and agents expect to start a project's language servers themselves,
 on the host, one per language. Plenty of projects don't fit that. Their
 dependencies might only be installed in a container, or two parts of the repo
@@ -14,9 +18,6 @@ service's Compose container.
 It translates paths in both directions. When a server points at a file that
 only exists where it runs, such as an installed gem, heddle copies the file
 out so you can open it.
-
-A heddle is the part of a loom that lifts _selected_ warp threads for the weft
-to pass between, much as heddle picks out the servers that match each file.
 
 [KICKOFF.md](KICKOFF.md) covers why it exists and
 [DESIGN.md](DESIGN.md) covers how it works.
