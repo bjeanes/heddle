@@ -124,8 +124,11 @@ runner, that also means two containers.
   ESLint. Your editor configures one server, heddle, instead of four. It sends
   each file to every server that handles it, and merges their diagnostics and
   code actions into one answer.
-- **One config for the whole team.** The servers are defined once, in the
-  repo. Whoever opens it gets the same servers, whichever editor they use.
+- **One config for the whole team.** Without Heddle, each teammate configures
+  the same several language servers in their own editor, with nothing to stop
+  two of them answering the same request or reporting the same problem twice.
+  Instead, the servers are defined once, in the repo. Whoever opens it gets the
+  same servers, whichever editor they use.
 - **Agents.** Claude Code uses heddle directly, through [its
   plugin](#claude-code), as the language server behind Claude's `LSP` tool.
   Other agents can reach it through an MCP bridge such as mcp-language-server,
