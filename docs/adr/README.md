@@ -32,3 +32,4 @@ with the change they describe, as the last commit of that work.
 | [0019](0019-expand-the-config-when-it-loads.md) | Simplify the config, and expand it when it loads | Accepted |
 | [0020](0020-register-features-with-absolute-globs-one-request-each.md) | Register features with absolute globs, one request each | Accepted |
 | [0021](0021-fetch-files-without-holding-up-answers.md) | Fetch files without holding up answers | Accepted |
+| [0022](0022-name-the-repo-in-its-cache-directory.md) | Name the repo in its cache directory | Accepted |

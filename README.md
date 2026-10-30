@@ -263,7 +263,9 @@ nix run .#nvim-with-heddle -- examples/monorepo
 ```
 
 That opens Neovim in the example's directory, with heddle's plugin set up and
-none of your own config or plugins. Open a Ruby file, such as
+none of your own config or plugins. Its config,
+[`examples/neovim/init.lua`](examples/neovim/init.lua), shows how little
+Neovim needs to use heddle. Open a Ruby file, such as
 `services/api/lib/greeting.rb`, to start heddle. This Neovim keeps its
 history and logs apart from your usual Neovim's, in directories such as
 `~/.local/state/nvim-with-heddle`.
@@ -708,7 +710,12 @@ require('heddle').setup()
 ```
 
 `setup()` configures and enables a `heddle` client, which only starts in
-a repo with a `.heddle.toml`. It takes these options:
+a repo with a `.heddle.toml`. A fetched file, such as a gem that go-to-definition
+led to, belongs to the repo whose heddle fetched it. The module finds that repo
+from the `.heddle-repo` file in the copy's cache directory. The copy then shares
+the repo's client. Your other servers stay out of it, as they do in the repo.
+
+`setup()` takes these options:
 
 - `cmd` runs the proxy, and defaults to `{ 'heddle' }`. Its first item
   has to be the proxy itself, rather than a wrapper such as `nix run`, since
@@ -769,6 +776,15 @@ nvim --clean --headless -l dev/nvim-smoke.lua out/heddle
 
 If your `nvim` is wrapped by Nix with plugins, it loads them even under
 `--clean`. Run the unwrapped binary instead if a plugin gets in the way.
+
+[`test/nvim/fetched.lua`](test/nvim/fetched.lua) checks that Neovim keeps using
+heddle in the copies of fetched files, with a fake backend and no containers.
+`nix flake check` runs it with the `nvim-with-heddle` package. To run it by
+hand:
+
+```sh
+nix run .#nvim-with-heddle -- --headless -l test/nvim/fetched.lua
+```
 
 ### Installing the module with Nix
 

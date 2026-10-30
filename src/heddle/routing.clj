@@ -19,22 +19,23 @@
     (subs path (inc (count repo)))))
 
 (defn- fetched-by
-  "The backend that `path` is a fetched copy for, if any."
-  [backends path]
-  (first (for [[k {b :backend}] backends
-               :when (and path (str/starts-with? path (str (get-in b [:spec :cache]) "/")))]
+  "The slot whose cache holds `path`, if `path` is a fetched copy. Since the
+  cache outlives the backend, that slot may have no live backend yet."
+  [specs path]
+  (first (for [[k {:keys [cache]}] specs
+               :when (and path (str/starts-with? path (str cache "/")))]
            k)))
 
 (defn handlers
   "The [server-type scope] of each backend that handles the file at `uri` when
   it's opened as `language`, in priority order, then by scope. For each server
   type, those are the longest scope that contains the file and every scope
-  that also serves a directory containing it. `session` has the :config,
-  :repo and :specs to route by. `backends` is the registry's live backends by
-  slot."
-  [{:keys [config repo specs]} backends uri language]
+  that also serves a directory containing it. A fetched copy has only the slot
+  whose cache holds it. `session` has the :config, :repo and :specs to route
+  by."
+  [{:keys [config repo specs]} uri language]
   (let [path (uri/uri->path uri)]
-    (if-let [k (fetched-by backends path)]
+    (if-let [k (fetched-by specs path)]
       [k]
       (when-let [path (repo-relative repo path)]
         (for [server-type (config/by-priority config (config/server-types config path language))

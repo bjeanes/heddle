@@ -24,6 +24,8 @@ local M = {}
 
 local name = 'heddle'
 local marker = '.heddle.toml'
+-- The proxy writes the repo's path to this file in the repo's cache directory.
+local repo_file = '.heddle-repo'
 
 local options
 local languages_by_root = {}
@@ -89,13 +91,29 @@ local function read_languages(root)
   return languages
 end
 
+-- The repo with a config that the buffer's file belongs to, if any. A copy of
+-- a file that the proxy fetched from a backend has no config above it. Its
+-- cache directory names the repo instead.
+local function root(bufnr)
+  local repo = vim.fs.root(bufnr, marker)
+  if repo then
+    return repo
+  end
+  local cache = vim.fs.root(bufnr, repo_file)
+  local lines = cache and vim.F.npcall(vim.fn.readfile, vim.fs.joinpath(cache, repo_file), '', 1)
+  repo = lines and lines[1] and vim.uv.fs_realpath(lines[1])
+  if repo and vim.uv.fs_stat(vim.fs.joinpath(repo, marker)) then
+    return repo
+  end
+end
+
 local function covered(bufnr)
-  local root = vim.fs.root(bufnr, marker)
-  if not root then
+  local repo = root(bufnr)
+  if not repo then
     return false
   end
-  languages_by_root[root] = languages_by_root[root] or read_languages(root)
-  return languages_by_root[root][vim.bo[bufnr].filetype] == true
+  languages_by_root[repo] = languages_by_root[repo] or read_languages(repo)
+  return languages_by_root[repo][vim.bo[bufnr].filetype] == true
 end
 
 local function leave_to_proxy(config, bufnr)
@@ -130,8 +148,12 @@ function M.setup(opts)
   languages_by_root = {}
   vim.lsp.config(name, {
     cmd = options.cmd,
-    root_markers = { marker },
-    workspace_required = true,
+    root_dir = function(bufnr, on_dir)
+      local repo = root(bufnr)
+      if repo then
+        on_dir(repo)
+      end
+    end,
     on_init = forward_unknown_commands,
   })
   if vim.lsp.start ~= start_unless_covered then

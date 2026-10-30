@@ -70,9 +70,10 @@
       :else {:root tmpdir})))
 
 (defn- repo-dir
-  "The repo's own directory in `root`, which other repos' caches may share."
+  "The repo's own directory in `root`, which other repos' caches may share,
+  with any symlinks resolved."
   [root repo]
-  (str (str/replace root #"/+$" "") "/heddle/" (repo-key repo)))
+  (.getCanonicalPath (io/file root "heddle" (repo-key repo))))
 
 (defn cache-root
   "The directory holding the cache of the repo at `repo` under :root, and any
@@ -80,9 +81,41 @@
   config in `dir`.
 
   Since any of them can name a directory that other repos use too, the repo's
-  cache is `heddle/<repo>-<hash>` inside it."
+  cache is `heddle/<repo>-<hash>` inside it. Clients such as Neovim resolve
+  symlinks in the paths of the files they open. So, this resolves them in the
+  directory's path too. Otherwise, the URIs of the copies they open wouldn't
+  fall under it."
   [config dir repo getenv]
   (update (chosen-root config dir getenv) :root repo-dir repo))
+
+(def marker-name
+  "The file in the repo's cache directory that holds the repo's path."
+  ".heddle-repo")
+
+(defn- part-of
+  "A file of its own beside `target`, to write and then rename over it."
+  ^File [target]
+  (io/file (str target "." (subs (str (UUID/randomUUID)) 0 8) ".part")))
+
+(defn mark-repo!
+  "Writes the path of `repo` to the `marker-name` file in its cache directory
+  `root`, unless it's there already. A client that opens a copy of a fetched
+  file can then find the repo the copy belongs to. Returns nil, or why it
+  couldn't."
+  [root repo]
+  (let [marker (io/file root marker-name)
+        text (str repo "\n")
+        part (part-of marker)]
+    (try
+      (when-not (and (.exists marker) (= text (slurp marker)))
+        (.mkdirs (io/file root))
+        (spit part text)
+        (when-not (.renameTo part marker)
+          (str "couldn't move " part " into place")))
+      (catch Exception e
+        (ex-message e))
+      (finally
+        (.delete part)))))
 
 (defn- read-into
   "Runs `command` in `dir` and writes its stdout to `target`, which is only
@@ -92,7 +125,7 @@
   Since other proxies may be reading or fetching `target` at the same time,
   each call writes to a `.part` file of its own and renames it over `target`."
   [command dir ^File target timeout-ms]
-  (let [part (io/file (str target "." (subs (str (UUID/randomUUID)) 0 8) ".part"))]
+  (let [part (part-of target)]
     (try
       (.mkdirs (.getParentFile target))
       (let [{:keys [exit timed-out output]} (process/run command dir {:stdout part :timeout-ms timeout-ms})]

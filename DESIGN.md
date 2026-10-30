@@ -466,6 +466,12 @@ encoding every backend is guaranteed to accept, the proxy picks it.
 The proxy forwards `didOpen`, `didChange`, `didSave` and `didClose` only to the
 backends that handle the file.
 
+The copy of a fetched file is handled by the backend of the server type and
+scope whose cache directory holds it (see "Paths"). Since the cache outlives
+the backend, the copy can be the first file the client opens, such as when an
+editor restarts with it open. Opening it then starts that backend, as opening
+a file in its scope would.
+
 The proxy asks the client for the full contents of a file on every change, so
 that it always has each open file's text. I had read the spec as allowing a
 change with the full contents whatever kind of sync a backend asked for.
@@ -684,6 +690,19 @@ again as `a%252Fb`. A client that decoded it twice would open the wrong path.
 
 Since two repos can also share a name, `<repo>` is the repo directory's name
 followed by a dash and the CRC-32 of its full path in hex.
+
+The proxy resolves any symlinks in the path of `<root>/heddle/<repo>`. On
+macOS, the temp directory is under `/var`, which is a symlink to
+`/private/var`. Neovim resolves symlinks in the name of each file it opens. If
+the proxy didn't do the same, the URI of a copy that Neovim opened wouldn't
+fall under the cache directory.
+
+A client usually finds a file's repo by looking for the config in the
+directories above it. Since a copy has no config above it, the proxy writes the
+repo's path, followed by a newline, to `<root>/heddle/<repo>/.heddle-repo` when
+it starts serving the repo. A client can read that file to find which repo a
+copy belongs to, and so which proxy to ask about it. The proxy rewrites the
+file only if it names another path.
 
 None of this depends on the backend ID. A restarted backend reuses the
 directory of the one it replaced, rather than leaving a new one behind each

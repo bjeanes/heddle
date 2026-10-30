@@ -434,13 +434,22 @@ read = ['cat', '{read:file}']
 (defn- cache-of [t k]
   (get-in (backend-of t k) [:spec :cache]))
 
+(defn- canonical
+  "`dir` with symlinks resolved, as the cache root has them. On macOS, the temp
+  directory is reached through a symlink."
+  [dir]
+  (.getCanonicalPath (io/file dir)))
+
 (deftest choosing-the-cache-root
   (testing "a path relative to the config's directory"
     (let [t (start :config (str "cache = { path = '.cache' }\n" config))]
       (initialize! t {})
       (open! t "api/a.rb" "ruby")
       (is (eventually #(cache-of t ["ruby" "api"])))
-      (is (str/starts-with? (cache-of t ["ruby" "api"]) (str (:repo t) "/.cache/heddle/")))))
+      (is (str/starts-with? (cache-of t ["ruby" "api"]) (str (canonical (:repo t)) "/.cache/heddle/")))
+      (testing "with a file there that names the repo"
+        (let [repo-cache (-> (io/file (cache-of t ["ruby" "api"])) .getParentFile .getParentFile .getParentFile)]
+          (is (= (str (:repo t) "\n") (slurp (io/file repo-cache ".heddle-repo"))))))))
   (testing "an unset environment variable, which warns once after initialize and falls back"
     (let [t (start :config (str "cache = { env = 'HEDDLE_TEST_UNSET' }\n" config))]
       (initialize! t {})
@@ -450,7 +459,7 @@ read = ['cat', '{read:file}']
       (is (nothing-more? t))
       (open! t "api/a.rb" "ruby")
       (is (eventually #(cache-of t ["ruby" "api"])))
-      (is (str/starts-with? (cache-of t ["ruby" "api"]) (System/getProperty "java.io.tmpdir"))))))
+      (is (str/starts-with? (cache-of t ["ruby" "api"]) (canonical (System/getProperty "java.io.tmpdir")))))))
 
 (deftest starting-backends-eagerly-with-a-failed-backend
   (let [ruby-starts (atom 0)
@@ -527,6 +536,29 @@ read = ['cat', '{read:file}']
       (client! t (request-about t 9 "custom/request" "api/a.rb"))
       (is (= (lsp/response 9 nil) (from-proxy t)))
       (is (= 1 (count (received t ["lint" "."] "custom/request")))))))
+
+(deftest opening-a-fetched-copy-before-its-backend-starts
+  (let [respond (fn [_ {:strs [id method]}]
+                  (case method
+                    "initialize" [(lsp/response id {"capabilities" {"hoverProvider" true}})]
+                    "textDocument/hover" [(lsp/response id {"contents" "Rainbow"})]
+                    nil))
+        t (start :respond respond)
+        _ (initialize! t {})
+        cache (get-in @(:state (:proxy t)) [:session :specs ["ruby" "api"] :cache])
+        copy (str "file://" cache "/gems/rainbow.rb")
+        uris-received #(mapv (fn [msg] (get-in msg ["params" "textDocument" "uri"]))
+                             (received t ["ruby" "api"] %))]
+    (client! t (lsp/notification "textDocument/didOpen"
+                                 {"textDocument" {"uri" copy "languageId" "ruby" "version" 1 "text" ""}}))
+    (testing "starts only the backend whose cache holds it, and opens its server path there"
+      (is (eventually #(= ["file:///gems/rainbow.rb"] (uris-received "textDocument/didOpen"))))
+      (is (= [["ruby" "api"]] (keys @(:received t)))))
+    (testing "and sends it requests about it"
+      (client! t (lsp/request 1 "textDocument/hover" {"textDocument" {"uri" copy}
+                                                      "position" {"line" 0 "character" 0}}))
+      (is (= (lsp/response 1 {"contents" "Rainbow"}) (from-proxy t)))
+      (is (= ["file:///gems/rainbow.rb"] (uris-received "textDocument/hover"))))))
 
 (deftest opening-a-file-after-starting-backends-eagerly
   (let [respond (fn [_ {:strs [id method]}]
