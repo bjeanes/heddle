@@ -12,9 +12,16 @@ them, under "Pinned for later".
   and a few others are combined from all of them. Beyond dropping duplicate
   references and workspace symbols, and labelling code actions with their
   server type, the proxy only concatenates them.
-- **Semantic tokens from several servers can be miscoloured.** The client
-  decodes every file's tokens with one legend. When servers number their tokens
-  differently, only one server's legend is used.
+- **Semantic tokens from several servers can be miscoloured.** Semantic tokens
+  are highlighting that a backend works out from what it knows about the code,
+  such as telling a parameter from a method call. That goes beyond what the
+  editor's own syntax highlighting can tell. Each backend announces a legend, a
+  numbered list of the token types it uses. It then sends each token's type as
+  a number from that list. Since the client sees Heddle as one server, it
+  decodes every token with the one legend it was given. When backends number
+  their token types differently, only one backend's legend is used. Another
+  backend's numbers then point at the wrong types in that legend. The editor
+  colours those tokens as the types they point at.
 - **Semantic tokens and on-type formatting need `--eager` in some clients.**
   Without it, the proxy can only offer them to clients that accept
   registrations after startup.
@@ -22,12 +29,25 @@ them, under "Pinned for later".
   scope it runs in.** Clients such as VS Code may then ask the proxy, and show
   the answer, once per registration. Commands are the exception. The proxy
   merges those into a registration of its own, which lists each command once.
-- **Pulled diagnostics are always reported in full**, since the proxy drops
-  each server's result IDs.
+- **Pulled diagnostics are always reported in full.** With pulled
+  diagnostics, a client asks the server for a file's diagnostics. It normally
+  sends back the result ID from the last answer, which lets the server answer
+  "unchanged" if nothing has changed. Heddle answers with one report, merged
+  from every backend for the file. That report can't carry an ID that means
+  anything to all of them. Heddle therefore drops the IDs. Each backend then
+  works out and sends every diagnostic again on each pull.
 - **The client sends the whole file on every change.** The proxy asks for it
-  that way, to keep each open file's text for servers that start later. A
-  server that syncs incrementally gets each change as one edit replacing the
-  whole text. Messages are larger than with incremental sync.
+  that way, to keep each open file's text for backends that start later. With
+  incremental sync, the client would send only the range that changed.
+  Instead, a backend that syncs incrementally gets each change as one edit
+  replacing the whole text. Messages are larger as a result. Heddle could fix
+  this by asking the client for incremental changes, applying each edit to its
+  own copy of the text, and passing the edits on to the backends that sync
+  incrementally. It can already apply ranged edits to the text it keeps.
+  DESIGN.md pins this for later, under "Incremental sync from the client", in
+  case sending the whole text proves too slow.
+  [ADR 0017](docs/adr/0017-send-changes-in-each-backends-sync-kind.md) covers
+  how Heddle converts changes for each backend today.
 - **File operations and workspace folder changes aren't passed on.** Servers
   aren't told about files you rename, create or delete through the editor, or
   about folders added to the workspace.
@@ -60,9 +80,10 @@ them, under "Pinned for later".
   legend.
 - **Containers started by a runner's `prepare` keep running.** There's no
   teardown step yet, so you'll need to stop them yourself.
-- **A server still running its `prepare` command when the proxy exits isn't
-  stopped.** The proxy tells servers to exit over their connection. This one
-  has none yet. Whatever `prepare` was starting keeps going. A `stop`
+- **If Heddle exits while a backend's `prepare` command is still running,
+  Heddle doesn't stop that process.** Heddle tells backends to exit over their
+  LSP connection. A backend doesn't have one until `prepare` has finished and
+  its server has started. Whatever `prepare` was starting keeps going. A `stop`
   template, pinned in [DESIGN.md](DESIGN.md), would cover this too.
 - **The config is read once.** After editing it, restart the proxy (or your
   editor's client).
