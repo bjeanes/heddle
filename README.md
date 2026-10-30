@@ -710,7 +710,12 @@ require('heddle').setup()
 ```
 
 `setup()` configures and enables a `heddle` client, which only starts in
-a repo with a `.heddle.toml`. It takes these options:
+a repo with a `.heddle.toml`. A fetched file, such as a gem that go-to-definition
+led to, belongs to the repo whose heddle fetched it. The module finds that repo
+from the `.heddle-repo` file in the copy's cache directory. The copy then shares
+the repo's client. Your other servers stay out of it, as they do in the repo.
+
+`setup()` takes these options:
 
 - `cmd` runs the proxy, and defaults to `{ 'heddle' }`. Its first item
   has to be the proxy itself, rather than a wrapper such as `nix run`, since
