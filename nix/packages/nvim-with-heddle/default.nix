@@ -11,14 +11,12 @@
 }:
 
 let
-  init = writeText "init.lua" ''
-    vim.opt.runtimepath:prepend('${vim-plugin}')
-    require('heddle').setup()
-    vim.diagnostic.config({ virtual_text = true })
-    if vim.fn.argc() == 1 and vim.fn.isdirectory(vim.fn.argv(0)) == 1 then
-      vim.cmd.cd(vim.fn.argv(0))
-    end
-  '';
+  init = writeText "init.lua" (
+    ''
+      vim.opt.runtimepath:prepend('${vim-plugin}')
+    ''
+    + builtins.readFile ../../../examples/neovim/init.lua
+  );
 in
 writeShellApplication {
   name = "nvim-with-heddle";

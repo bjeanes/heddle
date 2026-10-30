@@ -263,7 +263,9 @@ nix run .#nvim-with-heddle -- examples/monorepo
 ```
 
 That opens Neovim in the example's directory, with heddle's plugin set up and
-none of your own config or plugins. Open a Ruby file, such as
+none of your own config or plugins. Its config,
+[`examples/neovim/init.lua`](examples/neovim/init.lua), shows how little
+Neovim needs to use heddle. Open a Ruby file, such as
 `services/api/lib/greeting.rb`, to start heddle. This Neovim keeps its
 history and logs apart from your usual Neovim's, in directories such as
 `~/.local/state/nvim-with-heddle`.
