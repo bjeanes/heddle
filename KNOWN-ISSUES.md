@@ -11,7 +11,7 @@ them, under "Pinned for later".
   server type with the highest `priority`. Completion, code actions, references
   and a few others are combined from all of them. Beyond dropping duplicate
   references and workspace symbols, and labelling code actions with their
-  server type, the proxy only concatenates them.
+  server type, Heddle only concatenates them.
 - **Semantic tokens from several servers can be miscoloured.** Semantic tokens
   are highlighting that a backend works out from what it knows about the code,
   such as telling a parameter from a method call. That goes beyond what the
@@ -23,11 +23,11 @@ them, under "Pinned for later".
   backend's numbers then point at the wrong types in that legend. The editor
   colours those tokens as the types they point at.
 - **Semantic tokens and on-type formatting need `--eager` in some clients.**
-  Without it, the proxy can only offer them to clients that accept
+  Without it, Heddle can only offer them to clients that accept
   registrations after startup.
 - **A feature that a server registers itself is registered once for each
-  scope it runs in.** Clients such as VS Code may then ask the proxy, and show
-  the answer, once per registration. Commands are the exception. The proxy
+  scope it runs in.** Clients such as VS Code may then ask Heddle, and show
+  the answer, once per registration. Commands are the exception. Heddle
   merges those into a registration of its own, which lists each command once.
 - **Pulled diagnostics are always reported in full.** With pulled
   diagnostics, a client asks the server for a file's diagnostics. It normally
@@ -36,7 +36,7 @@ them, under "Pinned for later".
   from every backend for the file. That report can't carry an ID that means
   anything to all of them. Heddle therefore drops the IDs. Each backend then
   works out and sends every diagnostic again on each pull.
-- **The client sends the whole file on every change.** The proxy asks for it
+- **The client sends the whole file on every change.** Heddle asks for it
   that way, to keep each open file's text for backends that start later. With
   incremental sync, the client would send only the range that changed.
   Instead, a backend that syncs incrementally gets each change as one edit
@@ -52,10 +52,10 @@ them, under "Pinned for later".
   aren't told about files you rename, create or delete through the editor, or
   about folders added to the workspace.
 - **No formatters.** Formatters that aren't language servers, such as
-  Prettier, can't be run through the proxy yet.
+  Prettier, can't be run through Heddle yet.
 - **A server may answer with nothing until it has indexed.** Some servers,
   such as ruby-lsp, answer hover and definition with an empty result while
-  they index after starting. The proxy passes that answer on, since it can't
+  they index after starting. Heddle passes that answer on, since it can't
   tell "not ready yet" from "nothing to say". Your editor shows the server's
   indexing progress. Once that finishes, try again.
 - **Paths in some unusual forms aren't translated.** A `file://` URI whose path
@@ -85,7 +85,7 @@ them, under "Pinned for later".
   LSP connection. A backend doesn't have one until `prepare` has finished and
   its server has started. Whatever `prepare` was starting keeps going. A `stop`
   template, pinned in [DESIGN.md](DESIGN.md), would cover this too.
-- **The config is read once.** After editing it, restart the proxy (or your
+- **The config is read once.** After editing it, restart Heddle (or your
   editor's client).
 
 ## Paths and fetched files
@@ -102,7 +102,7 @@ them, under "Pinned for later".
 
 ## Editors and agents
 
-- **There's no VS Code extension of heddle's own.** The third-party Simple LSP
+- **There's no VS Code extension of Heddle's own.** The third-party Simple LSP
   Client extension can start it, but doesn't turn off your usual servers. See
   [VS Code](README.md#vs-code).
 - **Neovim needs the module to run servers' commands**, unless you use
