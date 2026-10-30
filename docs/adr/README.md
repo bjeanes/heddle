@@ -28,6 +28,7 @@ with the change they describe, as the last commit of that work.
 | [0015](0015-reach-claude-code-through-an-lsp-plugin.md) | Reach Claude Code through an LSP plugin | Accepted |
 | [0016](0016-trace-messages-as-json-lines.md) | Trace messages as JSON Lines, outside the proxy | Accepted |
 | [0017](0017-send-changes-in-each-backends-sync-kind.md) | Send each backend changes in the form its sync kind asks for | Accepted |
-| [0018](0018-cache-fetched-files-by-slot-outside-the-repo.md) | Cache fetched files by slot, outside the repo | Accepted |
+| [0018](0018-cache-fetched-files-by-slot-outside-the-repo.md) | Cache fetched files by slot, outside the repo | Accepted; amended by 0021 |
 | [0019](0019-expand-the-config-when-it-loads.md) | Simplify the config, and expand it when it loads | Accepted |
 | [0020](0020-register-features-with-absolute-globs-one-request-each.md) | Register features with absolute globs, one request each | Accepted |
+| [0021](0021-fetch-files-without-holding-up-answers.md) | Fetch files without holding up answers | Accepted |

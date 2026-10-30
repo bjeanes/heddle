@@ -7,7 +7,9 @@
   See \"Routing messages\" in DESIGN.md.
 
   The client's messages are handled in order, on the thread that reads them.
-  Each backend's messages are handled on that backend's own thread."
+  Each backend's notifications and requests are handled in order on that
+  backend's own thread. Each of its responses is handled on a thread of its
+  own (see heddle.backend)."
   (:require [clojure.string :as str]
             [heddle.backend :as backend]
             [heddle.capabilities :as capabilities]

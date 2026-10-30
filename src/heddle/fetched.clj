@@ -9,6 +9,7 @@
             [clojure.string :as str]
             [heddle.log :as log]
             [heddle.paths :as paths]
+            [heddle.pool :as pool]
             [heddle.process :as process]
             [heddle.spec :as spec]
             [heddle.translate :as translate])
@@ -110,38 +111,82 @@
       (finally
         (.delete part)))))
 
+(def ^:private reads-at-once 6) ; for each backend
+
+(defn fetching
+  "The state a backend keeps for `fetch!`, to merge into it."
+  []
+  {:fetches (atom {})
+   :reads (pool/pool reads-at-once)})
+
+(defn- copy-of ^File [{:keys! [spec]} file]
+  (io/file (str (:cache spec) file)))
+
+(defn- claim!
+  "The promise of `file`'s copy by the backend, and whether this call claimed
+  it. The caller that claims a file must copy it with `fetch-one!`."
+  [{:keys [fetches]} file]
+  (let [mine (promise)
+        [old] (swap-vals! fetches #(cond-> % (not (contains? % file)) (assoc file mine)))]
+    (if-let [theirs (get old file)]
+      [theirs false]
+      [mine true])))
+
 (defn- fetch-one!
-  "Copies `file` into the backend's cache and records it as refreshed. Returns
-  nil, or why it couldn't."
-  [{:keys! [spec backend-id refreshed read-timeout-ms]} file]
-  (let [{:keys! [dir cache]} spec
-        command (spec/command spec "read" {:backend-id backend-id :file file})
-        problem (if command
-                  (read-into command dir (io/file (str cache file)) read-timeout-ms)
-                  "the runner has no read template")]
-    (when-not problem
-      (swap! refreshed conj file))
+  "Copies `file` into the backend's cache, then delivers `done` with nil, or
+  with why it couldn't, and returns the same. If the copy fails, the backend
+  drops its claim on the file, so that the next fetch tries again."
+  [{:keys! [spec backend-id fetches read-timeout-ms] :as backend} file done]
+  (let [problem (try
+                  (if-let [command (spec/command spec "read" {:backend-id backend-id :file file})]
+                    (read-into command (:dir spec) (copy-of backend file) read-timeout-ms)
+                    "the runner has no read template")
+                  (catch Exception e
+                    (ex-message e)))]
+    (when problem
+      (swap! fetches dissoc file))
+    (deliver done problem)
     problem))
+
+(defn- refresh! [{:keys [backend-id] :as backend} file done]
+  (when-let [problem (fetch-one! backend file done)]
+    (log/info "couldn't refresh" file "from" backend-id "-" problem)))
 
 (defn fetch!
   "Copies each of `files`, as server paths, into the backend's cache unless the
   backend has copied it already. `backend` has its :spec (see heddle.spec), its
-  :backend-id, an atom of the set of files it has copied under :refreshed, and
-  how long each `read` may take in :read-timeout-ms.
+  :backend-id, how long each `read` may take in :read-timeout-ms, and what
+  `fetching` returns: an atom under :fetches of a map from each file it has
+  claimed to a promise of its copy (see `claim!`), and the pool under :reads
+  that runs at most `reads-at-once` of the runner's `read` commands at once.
 
   Since the cache outlives the backend, a copy left by an earlier one is
-  replaced in case the file has changed. If it can't be replaced, it stays as
-  it was.
+  replaced in case the file has changed. Until then, this uses the earlier
+  copy instead of waiting. If it can't be replaced, the earlier copy stays as
+  it was and this logs why. Files with no copy are read before any copies are
+  replaced.
 
+  If another call is copying a file that has no copy yet, this waits for it.
   The runner's `read` command runs in the scope's directory, as `start` does.
   Returns a map of each file that couldn't be copied to why."
-  [{:keys [refreshed] :as backend} files]
-  (into {}
-        (for [file files
-              :when (not (contains? @refreshed file))
-              :let [problem (fetch-one! backend file)]
-              :when problem]
-          [file problem])))
+  [{:keys [reads] :as backend} files]
+  (let [claims (vec (for [file (distinct files)
+                          :let [[done mine?] (claim! backend file)]]
+                      {:file file
+                       :done done
+                       :mine? mine?
+                       :copied? (.exists (copy-of backend file))}))]
+    (doseq [{:keys [file done mine? copied?]} claims
+            :when mine?]
+      (pool/submit! reads (not copied?) (if copied?
+                                          #(refresh! backend file done)
+                                          #(fetch-one! backend file done))))
+    (into {}
+          (for [{:keys [file done copied?]} claims
+                :when (not copied?)
+                :let [problem @done]
+                :when problem]
+            [file problem]))))
 
 (defn to-client!
   "Translates the payload `v` from the backend `b` for the client, after

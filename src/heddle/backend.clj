@@ -14,6 +14,7 @@
   backend sends, then with nil once it stops. `connect-process` is the real
   connector. Tests use fake backends in the same process instead."
   (:require [clojure.java.io :as io]
+            [heddle.fetched :as fetched]
             [heddle.log :as log]
             [heddle.lsp :as lsp]
             [heddle.process :as process]
@@ -101,9 +102,9 @@
   ([spec timeouts]
    (merge default-timeouts
           timeouts
+          (fetched/fetching)
           {:spec spec
            :backend-id (new-id)
-           :refreshed (atom #{})
            ;; :stopped once the connection has closed, whatever the :status
            :state (atom {:status :starting
                          :queue []
@@ -185,17 +186,29 @@
     (doseq [{:keys [on-response]} (vals (get-in old [:requests :open]))]
       (on-response nil))))
 
-(defn- receive [backend on-message msg]
+(defn- unhandled [backend e]
+  (log/info (:backend-id backend) "sent a message that couldn't be handled:" (ex-message e)))
+
+(defn- receive
+  "Handles a message from the backend, on the thread that reads them. Since
+  handling a response can be slow, such as when it means fetching files, this
+  handles each response on a thread of its own. It handles everything else in
+  the order the backend sent it."
+  [backend on-message msg]
   (try
     (cond
       (nil? msg) (do (stopped! backend)
                      (on-message nil))
       (lsp/response? msg) (if-let [on-response (take-callback! backend (get msg "id"))]
-                            (on-response msg)
+                            (future
+                              (try
+                                (on-response msg)
+                                (catch Exception e
+                                  (unhandled backend e))))
                             (log/info (:backend-id backend) "answered an unknown request" (get msg "id")))
       :else (on-message msg))
     (catch Exception e
-      (log/info (:backend-id backend) "sent a message that couldn't be handled:" (ex-message e)))))
+      (unhandled backend e))))
 
 (defn- run-queued [backend f]
   (try

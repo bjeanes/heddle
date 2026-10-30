@@ -144,6 +144,35 @@
         (backend/request! b "late" nil #(deliver response %))
         (is (nil? (deref response 0 :timeout)))))))
 
+(deftest a-slow-response
+  (let [notified (atom [])
+        respond (fn [_ msg]
+                  (case (get msg "method")
+                    "initialize" [(lsp/response (get msg "id") {"capabilities" {}})]
+                    "slow" [(lsp/notification "first" nil)
+                            (lsp/response (get msg "id") "slow")
+                            (lsp/notification "second" nil)]
+                    "fast" [(lsp/response (get msg "id") "fast")
+                            (lsp/notification "third" nil)]
+                    nil))
+        b (backend/start! (backend/backend (spec))
+                          (fake/connector (atom {}) respond)
+                          {}
+                          #(when % (swap! notified conj (get % "method"))))
+        handled (promise)
+        slow (promise)
+        fast (promise)]
+    (is (eventually #(backend/ready? b)))
+    (backend/request! b "slow" nil #(do (deref handled 2000 nil) (deliver slow %)))
+    (backend/request! b "fast" nil #(deliver fast %))
+    (testing "doesn't hold up a later response"
+      (is (= "fast" (get (deref fast 2000 nil) "result")))
+      (is (not (realized? slow))))
+    (testing "or the backend's other messages, which are handled in order"
+      (is (eventually #(= ["first" "second" "third"] @notified))))
+    (deliver handled true)
+    (is (= "slow" (get (deref slow 2000 nil) "result")))))
+
 (deftest exiting-after-the-backend-has-stopped
   (let [stopped (promise)
         logged (atom [])

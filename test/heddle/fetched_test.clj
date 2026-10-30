@@ -7,7 +7,9 @@
             [clojure.string :as str]
             [clojure.test :refer [deftest is testing]]
             [heddle.config :as config]
-            [heddle.fetched :as fetched])
+            [heddle.fake-backend :refer [eventually]]
+            [heddle.fetched :as fetched]
+            [heddle.log :as log])
   (:import (java.nio.file Files)
            (java.nio.file.attribute FileAttribute)))
 
@@ -19,27 +21,34 @@
   it's nil. The template runs in a directory of its own."
   [read]
   (let [dir (temp-dir)]
-    {:spec {:slot ["s" "."]
-            :repo dir
-            :dir dir
-            :root "/src"
-            :paths {"." "/src"}
-            :cache (temp-dir)
-            :templates (cond-> {"start" ["s"]} read (assoc "read" read))
-            :cfg {}}
-     :backend-id "heddle-1"
-     :refreshed (atom #{})
-     :read-timeout-ms 10000}))
+    (merge {:spec {:slot ["s" "."]
+                   :repo dir
+                   :dir dir
+                   :root "/src"
+                   :paths {"." "/src"}
+                   :cache (temp-dir)
+                   :templates (cond-> {"start" ["s"]} read (assoc "read" read))
+                   :cfg {}}
+            :backend-id "heddle-1"
+            :read-timeout-ms 10000}
+           (fetched/fetching))))
 
 (defn- cache-of [b]
   (get-in b [:spec :cache]))
 
 (def ^:private cat-file ["cat" "{read:file}"])
 
+(defn- gated-cat
+  "A `read` template that waits for the file `gate` to exist, then prints the
+  file and adds its path to the file `log`."
+  [gate log]
+  ["sh" "-c" "while [ ! -e \"$1\" ]; do sleep 0.01; done; echo \"$0\" >> \"$2\"; cat \"$0\""
+   "{read:file}" gate log])
+
 (defn- restarted
   "A new backend in place of `b`, sharing its cache."
   [b]
-  (assoc b :backend-id "heddle-2" :refreshed (atom #{})))
+  (merge b {:backend-id "heddle-2"} (fetched/fetching)))
 
 (defn- cache-root
   "The cache root that a config with `cache` chooses for the repo /code/shop,
@@ -117,7 +126,7 @@
       (is (= "puts '😀'\n" (slurp copy))))
     (testing "replaces a copy left by an earlier backend the first time"
       (is (= {} (fetched/fetch! (restarted b) [file])))
-      (is (= "changed\n" (slurp copy)))
+      (is (eventually #(= "changed\n" (slurp copy))))
       (is (not (.canWrite copy))))
     (testing "reports a failed read and leaves nothing in the cache"
       (let [gone (str server "/gone.rb")
@@ -136,15 +145,61 @@
     (spit file "old\n")
     (fetched/fetch! b [file])
     (.delete (io/file file))
-    (let [b (restarted b)]
-      (testing "reports the failure but keeps the earlier copy"
-        (is (= #{file} (set (keys (fetched/fetch! b [file])))))
-        (is (= "old\n" (slurp copy)))
-        (is (= ["x.rb"] (vec (.list (.getParentFile copy))))))
-      (testing "tries again next time"
-        (spit file "new\n")
-        (is (= {} (fetched/fetch! b [file])))
-        (is (= "new\n" (slurp copy)))))))
+    (let [b (restarted b)
+          logged (atom [])
+          previous-writer (log/set-writer! #(swap! logged conj %))]
+      (try
+        (testing "logs the failure but keeps the earlier copy"
+          (is (= {} (fetched/fetch! b [file])))
+          (is (eventually #(seq @logged)))
+          (is (str/includes? (first @logged) (str "couldn't refresh " file " from heddle-2")))
+          (is (= "old\n" (slurp copy)))
+          (is (= ["x.rb"] (vec (.list (.getParentFile copy))))))
+        (testing "tries again next time"
+          (spit file "new\n")
+          (is (= {} (fetched/fetch! b [file])))
+          (is (eventually #(= "new\n" (slurp copy)))))
+        (finally
+          (log/set-writer! previous-writer))))))
+
+(deftest refreshing-a-copy-in-the-background
+  (let [server (temp-dir)
+        file (str server "/x.rb")
+        gate (str server "/gate")
+        reads (str server "/reads")
+        b (backend (gated-cat gate reads))
+        copy (io/file (str (cache-of b) file))]
+    (io/make-parents copy)
+    (spit copy "old\n")
+    (spit file "new\n")
+    (testing "uses the copy already in the cache straight away"
+      (is (= {} (fetched/fetch! b [file])))
+      (is (= "old\n" (slurp copy))))
+    (testing "replaces it once, however often it's asked for meanwhile"
+      (is (= {} (fetched/fetch! b [file file])))
+      (spit gate "")
+      (is (eventually #(= "new\n" (slurp copy))))
+      (is (= {} (fetched/fetch! b [file])))
+      (is (= (str file "\n") (slurp reads))))))
+
+(deftest fetching-a-file-that-is-being-fetched
+  (let [server (temp-dir)
+        file (str server "/x.rb")
+        gate (str server "/gate")
+        reads (str server "/reads")
+        b (backend (gated-cat gate reads))
+        first-fetch (future (fetched/fetch! b [file]))]
+    (spit file "x\n")
+    (is (eventually #(contains? @(:fetches b) file)))
+    (let [second-fetch (future (fetched/fetch! b [file]))]
+      (testing "waits for the copy"
+        (is (= :waiting (deref second-fetch 100 :waiting))))
+      (spit gate "")
+      (testing "without reading the file again"
+        (is (= {} (deref first-fetch 2000 :timeout)))
+        (is (= {} (deref second-fetch 2000 :timeout)))
+        (is (= "x\n" (slurp (str (cache-of b) file))))
+        (is (= (str file "\n") (slurp reads)))))))
 
 (deftest translating-for-the-client
   (let [server (temp-dir)
