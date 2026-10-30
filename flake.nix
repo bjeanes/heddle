@@ -77,6 +77,17 @@
         }
       );
 
+      checks = forEachSystem (pkgs: {
+        nvim-fetched =
+          pkgs.runCommand "nvim-fetched"
+            { nativeBuildInputs = [ self.packages.${pkgs.stdenv.hostPlatform.system}.nvim-with-heddle ]; }
+            ''
+              export HOME=$TMPDIR XDG_STATE_HOME=$TMPDIR/state XDG_CACHE_HOME=$TMPDIR/cache NVIM_LOG_FILE=$TMPDIR/nvim.log
+              nvim-with-heddle --headless -l ${./test/nvim}/fetched.lua
+              touch $out
+            '';
+      });
+
       devShells = forEachSystem (pkgs: {
         default = pkgs.mkShellNoCC {
           packages = [ self.packages.${pkgs.stdenv.hostPlatform.system}.jolt ];

@@ -777,6 +777,15 @@ nvim --clean --headless -l dev/nvim-smoke.lua out/heddle
 If your `nvim` is wrapped by Nix with plugins, it loads them even under
 `--clean`. Run the unwrapped binary instead if a plugin gets in the way.
 
+[`test/nvim/fetched.lua`](test/nvim/fetched.lua) checks that Neovim keeps using
+heddle in the copies of fetched files, with a fake backend and no containers.
+`nix flake check` runs it with the `nvim-with-heddle` package. To run it by
+hand:
+
+```sh
+nix run .#nvim-with-heddle -- --headless -l test/nvim/fetched.lua
+```
+
 ### Installing the module with Nix
 
 The flake's `packages.<system>.vim-plugin` output is the module, built as a
