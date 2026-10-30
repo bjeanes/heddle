@@ -446,7 +446,10 @@ read = ['cat', '{read:file}']
       (initialize! t {})
       (open! t "api/a.rb" "ruby")
       (is (eventually #(cache-of t ["ruby" "api"])))
-      (is (str/starts-with? (cache-of t ["ruby" "api"]) (str (canonical (:repo t)) "/.cache/heddle/")))))
+      (is (str/starts-with? (cache-of t ["ruby" "api"]) (str (canonical (:repo t)) "/.cache/heddle/")))
+      (testing "with a file there that names the repo"
+        (let [repo-cache (-> (io/file (cache-of t ["ruby" "api"])) .getParentFile .getParentFile .getParentFile)]
+          (is (= (str (:repo t) "\n") (slurp (io/file repo-cache ".heddle-repo"))))))))
   (testing "an unset environment variable, which warns once after initialize and falls back"
     (let [t (start :config (str "cache = { env = 'HEDDLE_TEST_UNSET' }\n" config))]
       (initialize! t {})

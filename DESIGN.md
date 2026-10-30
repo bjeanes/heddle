@@ -697,6 +697,13 @@ macOS, the temp directory is under `/var`, which is a symlink to
 the proxy didn't do the same, the URI of a copy that Neovim opened wouldn't
 fall under the cache directory.
 
+A client usually finds a file's repo by looking for the config in the
+directories above it. Since a copy has no config above it, the proxy writes the
+repo's path, followed by a newline, to `<root>/heddle/<repo>/.heddle-repo` when
+it starts serving the repo. A client can read that file to find which repo a
+copy belongs to, and so which proxy to ask about it. The proxy rewrites the
+file only if it names another path.
+
 None of this depends on the backend ID. A restarted backend reuses the
 directory of the one it replaced, rather than leaving a new one behind each
 time. The backends of other proxies on the same repo use it too.

@@ -151,6 +151,8 @@
         warnings (cond-> warnings unknown-warning (conj unknown-warning))]
     (when unknown-warning
       (log/info unknown-warning))
+    (when-let [why (and (not problem) (fetched/mark-repo! cache-root repo))]
+      (log/info "couldn't write" (str cache-root "/" fetched/marker-name) "-" why))
     (swap! (:state proxy) assoc
            :phase :serving
            :session {:repo repo :config config :specs specs :client-params params})

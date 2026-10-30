@@ -116,6 +116,21 @@
       (is (= {:root (str (.getCanonicalPath (io/file real)) "/heddle/shop-d886e229")}
              (cache-root (str "{ path = '" link "' }") {}))))))
 
+(deftest marking-the-repo
+  (let [root (str (temp-dir) "/heddle/shop-d886e229")
+        marker (io/file root fetched/marker-name)]
+    (testing "writes the repo's path, making the cache directory if need be"
+      (is (nil? (fetched/mark-repo! root "/code/shop")))
+      (is (= "/code/shop\n" (slurp marker))))
+    (testing "replaces a path that differs"
+      (spit marker "/elsewhere\n")
+      (is (nil? (fetched/mark-repo! root "/code/shop")))
+      (is (= "/code/shop\n" (slurp marker))))
+    (testing "says why it couldn't"
+      (let [file (str (temp-dir) "/file")]
+        (spit file "")
+        (is (some? (fetched/mark-repo! (str file "/heddle") "/code/shop")))))))
+
 (deftest fetching
   (let [server (temp-dir)
         file (str server "/lib/my gem/x.rb")
