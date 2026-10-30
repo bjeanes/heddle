@@ -13,6 +13,12 @@
 (defn- temp-dir []
   (str (Files/createTempDirectory "heddle-test" (into-array FileAttribute []))))
 
+(defn- canonical
+  "`dir` with symlinks resolved, as the cache root has them. On macOS, the temp
+  directory is reached through a symlink."
+  [dir]
+  (.getCanonicalPath (io/file dir)))
+
 (def ^:private config
   "cache = { path = 'cache' }\ntrace = { path = 'trace.jsonl' }\n[servers.s]\nlanguages = ['x']\nboot = { command = 's' }\n")
 
@@ -24,7 +30,7 @@
               :source (str repo "/.heddle.toml")
               :trace-path (str repo "/trace.jsonl")}
              (select-keys loaded [:repo :source :trace-path])))
-      (is (str/starts-with? (:cache-root loaded) (str repo "/cache/heddle/"))))))
+      (is (str/starts-with? (:cache-root loaded) (str (canonical repo) "/cache/heddle/"))))))
 
 (deftest loading-a-config-file
   (let [repo (temp-dir)
@@ -41,7 +47,7 @@
         (is (nil? problem))))
     (testing "resolves relative cache and trace paths against the file's directory"
       (let [{:keys [cache-root trace-path]} (session/load-config [repo] file)]
-        (is (str/starts-with? cache-root (str dir "/cache/heddle/")))
+        (is (str/starts-with? cache-root (str (canonical dir) "/cache/heddle/")))
         (is (= (str dir "/trace.jsonl") trace-path))))
     (testing "names the file in its messages"
       (spit file "[servers.s]\n")

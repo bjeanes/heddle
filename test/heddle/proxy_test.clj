@@ -434,13 +434,19 @@ read = ['cat', '{read:file}']
 (defn- cache-of [t k]
   (get-in (backend-of t k) [:spec :cache]))
 
+(defn- canonical
+  "`dir` with symlinks resolved, as the cache root has them. On macOS, the temp
+  directory is reached through a symlink."
+  [dir]
+  (.getCanonicalPath (io/file dir)))
+
 (deftest choosing-the-cache-root
   (testing "a path relative to the config's directory"
     (let [t (start :config (str "cache = { path = '.cache' }\n" config))]
       (initialize! t {})
       (open! t "api/a.rb" "ruby")
       (is (eventually #(cache-of t ["ruby" "api"])))
-      (is (str/starts-with? (cache-of t ["ruby" "api"]) (str (:repo t) "/.cache/heddle/")))))
+      (is (str/starts-with? (cache-of t ["ruby" "api"]) (str (canonical (:repo t)) "/.cache/heddle/")))))
   (testing "an unset environment variable, which warns once after initialize and falls back"
     (let [t (start :config (str "cache = { env = 'HEDDLE_TEST_UNSET' }\n" config))]
       (initialize! t {})
@@ -450,7 +456,7 @@ read = ['cat', '{read:file}']
       (is (nothing-more? t))
       (open! t "api/a.rb" "ruby")
       (is (eventually #(cache-of t ["ruby" "api"])))
-      (is (str/starts-with? (cache-of t ["ruby" "api"]) (System/getProperty "java.io.tmpdir"))))))
+      (is (str/starts-with? (cache-of t ["ruby" "api"]) (canonical (System/getProperty "java.io.tmpdir")))))))
 
 (deftest starting-backends-eagerly-with-a-failed-backend
   (let [ruby-starts (atom 0)

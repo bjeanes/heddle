@@ -60,9 +60,10 @@
 
 (defn- shop-in
   "The directory for a repo named shop in the shared directory `dir`, given
-  the CRC-32 of the repo's path."
+  the CRC-32 of the repo's path. On macOS, /var, /etc and the temp directory
+  are reached through symlinks."
   ([dir] (shop-in dir "d886e229"))
-  ([dir crc] (str (str/replace dir #"/+$" "") "/heddle/shop-" crc)))
+  ([dir crc] (.getCanonicalPath (io/file dir "heddle" (str "shop-" crc)))))
 
 (deftest cache-roots
   (testing "default to the system's temp directory"
@@ -107,7 +108,13 @@
            (fetched/cache-root (config/parse "cache = { path = '.cache' }") "/etc/heddle" "/code/shop" {}))))
   (testing "tell apart repos that share a config with a path"
     (is (= {:root (shop-in "/etc/heddle/.cache" "a1955834")}
-           (fetched/cache-root (config/parse "cache = { path = '.cache' }") "/etc/heddle" "/other/shop" {})))))
+           (fetched/cache-root (config/parse "cache = { path = '.cache' }") "/etc/heddle" "/other/shop" {}))))
+  (testing "resolve symlinks, even in directories that don't exist yet"
+    (let [real (temp-dir)
+          link (str (temp-dir) "/link")]
+      (Files/createSymbolicLink (.toPath (io/file link)) (.toPath (io/file real)) (into-array FileAttribute []))
+      (is (= {:root (str (.getCanonicalPath (io/file real)) "/heddle/shop-d886e229")}
+             (cache-root (str "{ path = '" link "' }") {}))))))
 
 (deftest fetching
   (let [server (temp-dir)

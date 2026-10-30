@@ -691,6 +691,12 @@ again as `a%252Fb`. A client that decoded it twice would open the wrong path.
 Since two repos can also share a name, `<repo>` is the repo directory's name
 followed by a dash and the CRC-32 of its full path in hex.
 
+The proxy resolves any symlinks in the path of `<root>/heddle/<repo>`. On
+macOS, the temp directory is under `/var`, which is a symlink to
+`/private/var`. Neovim resolves symlinks in the name of each file it opens. If
+the proxy didn't do the same, the URI of a copy that Neovim opened wouldn't
+fall under the cache directory.
+
 None of this depends on the backend ID. A restarted backend reuses the
 directory of the one it replaced, rather than leaving a new one behind each
 time. The backends of other proxies on the same repo use it too.

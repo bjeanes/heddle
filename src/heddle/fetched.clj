@@ -70,9 +70,10 @@
       :else {:root tmpdir})))
 
 (defn- repo-dir
-  "The repo's own directory in `root`, which other repos' caches may share."
+  "The repo's own directory in `root`, which other repos' caches may share,
+  with any symlinks resolved."
   [root repo]
-  (str (str/replace root #"/+$" "") "/heddle/" (repo-key repo)))
+  (.getCanonicalPath (io/file root "heddle" (repo-key repo))))
 
 (defn cache-root
   "The directory holding the cache of the repo at `repo` under :root, and any
@@ -80,7 +81,10 @@
   config in `dir`.
 
   Since any of them can name a directory that other repos use too, the repo's
-  cache is `heddle/<repo>-<hash>` inside it."
+  cache is `heddle/<repo>-<hash>` inside it. Clients such as Neovim resolve
+  symlinks in the paths of the files they open. So, this resolves them in the
+  directory's path too. Otherwise, the URIs of the copies they open wouldn't
+  fall under it."
   [config dir repo getenv]
   (update (chosen-root config dir getenv) :root repo-dir repo))
 
