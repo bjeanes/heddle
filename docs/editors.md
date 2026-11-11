@@ -68,8 +68,8 @@ server type in the config, with `--eager`, and the repo root as the workspace:
 mcp-language-server --workspace /path/to/repo --lsp heddle -- --eager
 ```
 
-Without `--eager`, workspace symbol search and references across services
-find nothing until the agent opens a file in each service.
+[Starting servers eagerly](cli.md#starting-servers-eagerly) covers why an
+agent needs `--eager`.
 
 I haven't tried this with a bridge yet.
 

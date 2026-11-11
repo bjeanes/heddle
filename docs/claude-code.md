@@ -52,9 +52,9 @@ For a repo whose config
 `HEDDLE_CONFIG=~/configs/shop.toml claude`. I expect Heddle to inherit it from
 Claude Code, but I haven't confirmed that.
 
-Because of `--eager`, workspace symbol search covers every service from the
-start. However, Heddle waits up to 30 s for the backends before it answers
-`initialize`. Until then, Claude Code reports that Heddle is starting.
+Since the plugin runs Heddle with
+[`--eager`](cli.md#starting-servers-eagerly), Claude Code reports that Heddle is
+starting for up to 30 s, while it waits for the backends.
 
 ## Letting Claude open cached files
 

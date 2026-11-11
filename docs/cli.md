@@ -49,7 +49,8 @@ To keep the config outside the repo, see
 By default, Heddle starts each server the first time you open one of its
 files. That keeps an editor from starting every container's server when you
 only open one file. However, until then, Heddle can't tell the client
-about that server's features, and workspace symbol search doesn't cover it.
+about that server's features, and workspace symbol search and references don't
+cover it.
 
 `heddle --eager` (or `heddle serve --eager ruby-lsp`, naming
 server types as usual) starts every server in the config as soon as the client

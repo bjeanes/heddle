@@ -135,8 +135,8 @@ means two containers.
   `LSP` tool.
   Other agents can reach it through an MCP bridge such as mcp-language-server,
   which starts one server for one workspace. Either way, Heddle is how an agent
-  gets every language in the repo through that one server. Since
-  `heddle serve --eager` starts every server up front, workspace symbol search
+  gets every language in the repo through that one server. With
+  [`--eager`](docs/cli.md#starting-servers-eagerly), workspace symbol search
   works from the agent's first request.
 - **A containerised or remote toolchain, even for one service.** The app runs
   in Docker, in a Nix shell or over SSH, while your editor stays on the host.
