@@ -266,7 +266,7 @@ later, as it does for [any backend that fails](#what-it-does).
 Instead of bringing the containers up yourself, you can give the runner a
 [`prepare`](docs/runners.md) that runs `docker compose up --detach` for you. Heddle
 doesn't stop what `prepare` starts, though, as
-[KNOWN-ISSUES.md](KNOWN-ISSUES.md#starting-stopping-and-failures) notes.
+[docs/known-issues.md](docs/known-issues.md#starting-stopping-and-failures) notes.
 
 To check a config, run `heddle check` from the repo root, or give it the
 root as an argument. It prints the config's errors and warnings, and exits
@@ -321,7 +321,7 @@ For agents other than Claude Code, see
 
 ## Known limitations
 
-[KNOWN-ISSUES.md](KNOWN-ISSUES.md) lists them all. The ones you're most
+[docs/known-issues.md](docs/known-issues.md) lists them all. The ones you're most
 likely to run into are:
 
 - Unless you pass `--eager`, backends start when you first open one of their

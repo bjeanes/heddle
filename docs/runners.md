@@ -86,7 +86,7 @@ ready by the time `start` runs.
 
 Heddle doesn't stop the container afterwards, though. When the backend exits,
 the container keeps running until you `docker stop` it. Only then does `--rm`
-remove it. [KNOWN-ISSUES.md](../KNOWN-ISSUES.md#starting-stopping-and-failures)
+remove it. [known-issues.md](known-issues.md#starting-stopping-and-failures)
 mentions a `stop` template, pinned for later, that would cover this.
 
 A runner is also a place to say things once that every scope using it shares.
