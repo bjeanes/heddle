@@ -215,7 +215,7 @@ DIR is the current directory unless given.")
         {:exit 0
          :out (str "Wrote a starter config to " f ".\n"
                    "Uncomment what you need, then run `heddle check`.\n"
-                   "README's \"The config in full\" describes every key.")}
+                   "https://github.com/bjeanes/heddle/blob/main/docs/configuring.md describes every key.")}
         (catch Exception e
           {:exit 1 :err (str "Couldn't write " f ": " (ex-message e))})))))
 
