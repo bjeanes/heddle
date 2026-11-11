@@ -78,44 +78,6 @@ and Claude Code both have the same repo open, and both have used ruby-lsp in
 With the [`docker-run` runner](docs/runners.md#example-runners), that also
 means two containers.
 
-## What it does
-
-- **Routes each file by what it is and where it is.** A file goes to every
-  server type whose `languages` or `globs` match it, started in the deepest
-  [scope](docs/configuring.md#server-types-and-scopes) that contains the file, such as its
-  service's directory.
-- **Puts several servers on one file.** Requests that want one answer, such as
-  hover, definition and rename, go to the server type with the highest
-  `priority`. Heddle combines every server's answers to the rest, such as
-  diagnostics, completions, code actions and references.
-- **Searches workspace symbols across every server** that's running.
-- **Translates paths and fetches files.** When a server points at a file that
-  only exists on its side, such as an installed gem, Heddle copies it to
-  [the cache](docs/configuring.md#paths-and-fetched-files) for you to open.
-- **Runs each LSP command on a backend that offers it**, and lists a command
-  once when several backends register it. An LSP command is an action that a
-  server offers the client, such as the fix behind a code action.
-- **Syncs documents the way each server asks**, with the full text or an
-  incremental edit on each change.
-- **Starts servers when you first open one of their files**, or all up front
-  with [`--eager`](docs/cli.md#starting-servers-eagerly).
-- **Restarts a backend that fails or stops** the next time you open one of its
-  files, and no sooner than 30 s after. Heddle shows you a message saying why,
-  and withdraws its diagnostics.
-- **Runs servers on your machine, or wherever a command can reach.** A
-  [runner](docs/runners.md) is a few lines of TOML that start a server somewhere else,
-  such as in Compose, Docker, a Nix shell or over SSH. There are
-  [examples](docs/runners.md#example-runners) for Compose and Docker to copy.
-- **Comes with tooling.** `heddle init` writes a starter config, `heddle check`
-  checks one, `heddle config` prints what each scope ends up with, and
-  `heddle languages` lists the languages it covers. To see every message,
-  [trace them](docs/cli.md#tracing-messages) to a file.
-- **Works with [any editor](docs/editors.md#any-editor) that can run a language server as a
-  command.** Your editor will still start its usual servers for the same files,
-  unless you turn them off. The [Neovim module](docs/neovim.md) does that for you. The
-  [Claude Code plugin](docs/claude-code.md) puts Heddle behind Claude's `LSP` tool.
-  VS Code needs [a third-party extension](docs/editors.md#vs-code).
-
 ## Why you might use it
 
 - **A multi-service monorepo.** Each service's servers run in that service's
@@ -140,14 +102,22 @@ means two containers.
   works from the agent's first request.
 - **A containerised or remote toolchain, even for one service.** The app runs
   in Docker, in a Nix shell or over SSH, while your editor stays on the host.
-  You write a runner that wraps the server's command, such as
-  `docker compose exec`, `nix develop --command` or `ssh`.
+  You write a [runner](docs/runners.md) that wraps the server's command, such
+  as `docker compose exec`, `nix develop --command` or `ssh`.
   Since Heddle maps paths between the two sides and fetches files that only
   exist on the server's side, go-to-definition keeps working inside your
   installed packages.
 - **Pinned versions.** Each server runs from the project's own bundle or
   environment. You get the versions the project pins, instead of whatever
   happens to be installed globally.
+
+Heddle also searches workspace symbols across every server that's running. It
+runs each LSP command, such as the fix behind a code action, on a backend that
+offers it. If a backend fails or stops, Heddle shows you a message saying why.
+It starts the backend again the next time you open one of its files, and no
+sooner than 30 s after. `heddle init` writes a starter config, `heddle check`
+checks one, and you can [trace every message](docs/cli.md#tracing-messages) to
+a file.
 
 ## Why you might not
 
@@ -261,7 +231,7 @@ doesn't make it special.
 Since Heddle doesn't start containers itself, bring them up first with
 `docker compose up --detach`. If a service isn't running when you open one of
 its files, its backend fails to start. Heddle then tells you and tries again
-later, as it does for [any backend that fails](#what-it-does).
+later, as it does for [any backend that fails](#why-you-might-use-it).
 
 Instead of bringing the containers up yourself, you can give the runner a
 [`prepare`](docs/runners.md) that runs `docker compose up --detach` for you. Heddle
