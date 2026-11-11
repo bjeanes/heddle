@@ -21,7 +21,8 @@
 ##      \"where to run it\" example, and adjust it.
 ##   3. Run `heddle check`, then point your editor at `heddle`.
 ##
-## README's \"The config in full\" describes every key.
+## https://github.com/bjeanes/heddle/blob/main/docs/configuring.md
+## describes every key.
 
 ## 1. Servers ------------------------------------------------------------------
 ##
@@ -70,9 +71,9 @@
 ##
 ## heddle has no runners of its own. To run a server anywhere other than your
 ## machine, such as in Docker, in `nix develop` or over `ssh`, write a runner
-## for it, as the Compose example above does. README's \"Example runners\" has
-## more to copy, for `docker exec` and `docker run`. \"Runners\" covers them in
-## full.
+## for it, as the Compose example above does.
+## https://github.com/bjeanes/heddle/blob/main/docs/runners.md covers them in
+## full, and has more to copy, for `docker exec` and `docker run`.
 ##
 ## A runner is a few commands, each a list of arguments that heddle runs
 ## without a shell. `start` runs the server, which then speaks LSP over its

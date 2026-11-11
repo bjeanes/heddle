@@ -1,7 +1,10 @@
 # Known issues and limitations
 
-This is an early prototype. These are the gaps we know about, grouped by where
-you'd notice them. [DESIGN.md](DESIGN.md) has the reasoning behind several of
+[Heddle](../README.md) is a language server that runs a repo's real language
+servers behind it, wherever each one needs to run. It's an early prototype.
+
+These are the gaps we know about, grouped by where
+you'd notice them. [DESIGN.md](../DESIGN.md) has the reasoning behind several of
 them, under "Pinned for later".
 
 ## Language features
@@ -46,7 +49,7 @@ them, under "Pinned for later".
   incrementally. It can already apply ranged edits to the text it keeps.
   DESIGN.md pins this for later, under "Incremental sync from the client", in
   case sending the whole text proves too slow.
-  [ADR 0017](docs/adr/0017-send-changes-in-each-backends-sync-kind.md) covers
+  [ADR 0017](adr/0017-send-changes-in-each-backends-sync-kind.md) covers
   how Heddle converts changes for each backend today.
 - **File operations and workspace folder changes aren't passed on.** Servers
   aren't told about files you rename, create or delete through the editor, or
@@ -84,7 +87,7 @@ them, under "Pinned for later".
   Heddle doesn't stop that process.** Heddle tells backends to exit over their
   LSP connection. A backend doesn't have one until `prepare` has finished and
   its server has started. Whatever `prepare` was starting keeps going. A `stop`
-  template, pinned in [DESIGN.md](DESIGN.md), would cover this too.
+  template, pinned in [DESIGN.md](../DESIGN.md), would cover this too.
 - **The config is read once.** After editing it, restart Heddle (or your
   editor's client).
 
@@ -96,7 +99,7 @@ them, under "Pinned for later".
   system's temp directory. Tools such as `nix develop` give each shell a new
   one, which leaves an old cache behind each time. The `cache` table can keep
   them somewhere stable, such as `xdg = true`, but nothing sweeps that either.
-  See [Paths and fetched files](README.md#paths-and-fetched-files).
+  See [Paths and fetched files](configuring.md#paths-and-fetched-files).
 - **A runner that uses `docker run` needs its mounts listed twice**, once in
   its arguments and again in `paths`.
 
@@ -104,10 +107,10 @@ them, under "Pinned for later".
 
 - **There's no VS Code extension of Heddle's own.** The third-party Simple LSP
   Client extension can start it, but doesn't turn off your usual servers. See
-  [VS Code](README.md#vs-code).
+  [VS Code](editors.md#vs-code).
 - **Neovim needs the module to run servers' commands**, unless you use
   `--eager`. Neovim only runs commands announced at startup.
-- **Nobody has tried an MCP bridge with it yet.**
+- **It hasn't been tried through an MCP bridge yet.**
 - **It has only been tried with ruby-lsp and RuboCop**, in Docker Compose on
   macOS, from Neovim 0.12, from VS Code 1.143 through Simple LSP Client, and
   from Claude Code's `LSP` tool through the plugin.
@@ -117,9 +120,9 @@ them, under "Pinned for later".
 - **There's no tagged release yet**, only the `edge` prerelease, built from
   every push to `main`.
 - **The macOS binary isn't signed or notarised.** macOS refuses to run it if a
-  browser downloaded it. See [Installing it](README.md#installing-it).
+  browser downloaded it. See [Installing it](../README.md#installing-it).
 - **Building it yourself needs the Nix dev shell**, which provides Jolt for
-  aarch64 macOS and x86_64 Linux only.
+  aarch64 macOS and for aarch64 and x86_64 Linux only.
 - **Linux binaries need glibc 2.28 or newer**, which rules out musl-based
   systems such as Alpine.
 - **Windows hosts and remote Docker contexts aren't supported.**

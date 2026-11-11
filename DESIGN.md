@@ -244,11 +244,11 @@ read = ["docker", "exec", "{proxy:backend_id}", "cat", "{read:file}"]
 
 The proxy doesn't ship these, or any others. Running the command directly
 already covers the host. The rest are a few lines of TOML, which a project can
-copy from the README and adapt, or use as a model for its own, such as one for
-Podman, `kubectl exec` or `nix develop --command`. Leaving them out means no
-runner name is privileged. Every runner a config names is one it defines. In
-exchange, the README has to teach people to write a runner, rather than only to
-name one.
+copy from [docs/runners.md](docs/runners.md) and adapt, or use as a model for
+its own, such as one for Podman, `kubectl exec` or `nix develop --command`.
+Leaving them out means no runner name is privileged. Every runner a config
+names is one it defines. In exchange, docs/runners.md has to teach people to
+write a runner, rather than only to name one.
 
 `docker-exec` and `docker-run` show why an image and a container need separate
 values. `docker exec` acts on a container that already exists, which the scope
