@@ -119,7 +119,7 @@ them, under "Pinned for later".
 - **The macOS binary isn't signed or notarised.** macOS refuses to run it if a
   browser downloaded it. See [Installing it](README.md#installing-it).
 - **Building it yourself needs the Nix dev shell**, which provides Jolt for
-  aarch64 macOS and x86_64 Linux only.
+  aarch64 macOS and for aarch64 and x86_64 Linux only.
 - **Linux binaries need glibc 2.28 or newer**, which rules out musl-based
   systems such as Alpine.
 - **Windows hosts and remote Docker contexts aren't supported.**

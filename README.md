@@ -193,9 +193,10 @@ curl -fsSL https://api.github.com/repos/bjeanes/heddle/releases/tags/edge \
   | tar -xz heddle
 ```
 
-A tagged release names its archives for the version, so you can write the link
-out yourself, as in
-`https://github.com/bjeanes/heddle/releases/download/v0.1.0/heddle-v0.1.0-darwin-arm64.tar.gz`.
+There aren't any tagged releases yet. Once there are, each will name its
+archives for the version, so you'll be able to write the link out yourself. For
+a tag `vX.Y.Z`, the macOS archive will be at
+`https://github.com/bjeanes/heddle/releases/download/vX.Y.Z/heddle-vX.Y.Z-darwin-arm64.tar.gz`.
 For any release, you can also copy the archive's link from the release page and
 run `curl -fL <link> | tar -xz heddle`. Naming `heddle` unpacks just the
 binary. The archive also holds Heddle's licence and the notices for the
@@ -315,11 +316,11 @@ comes out as:
 
 ```toml
 [scopes."services/api".ruby-lsp]
-runner = "compose"                        # scopes."services/api".ruby-lsp (line 10)
+runner = "compose"                        # scopes."services/api".ruby-lsp (line 8)
 command = ["bundle", "exec", "ruby-lsp"]  # servers.ruby-lsp.boot (line 3)
-compose = ["docker", "compose"]           # runners.compose.defaults (line 15)
-paths = { "services/api" = "/app" }       # scopes."services/api".ruby-lsp (line 10)
-service = "api"                           # scopes."services/api".ruby-lsp (line 10)
+compose = ["docker", "compose"]           # runners.compose.defaults (line 12)
+paths = { "services/api" = "/app" }       # scopes."services/api".ruby-lsp (line 8)
+service = "api"                           # scopes."services/api".ruby-lsp (line 8)
 ```
 
 The output is a config in its own right, which loads to the same thing.
