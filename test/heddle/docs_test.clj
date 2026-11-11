@@ -2,25 +2,34 @@
 ;; License, v. 2.0. If a copy of the MPL was not distributed with this
 ;; file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-(ns heddle.readme-test
-  (:require [clojure.string :as str]
+(ns heddle.docs-test
+  (:require [clojure.java.io :as io]
+            [clojure.string :as str]
             [clojure.test :refer [deftest is]]
             [heddle.config :as config]
             [heddle.config-test :as config-test]
             [heddle.spec :as spec]))
 
-(def ^:private readme (slurp "README.md"))
+(def ^:private docs
+  (->> (.listFiles (io/file "docs"))
+       (filter #(and (.isFile %) (str/ends-with? (.getName %) ".md")))
+       (map #(.getPath %))
+       sort
+       (cons "README.md")
+       (map slurp)
+       (str/join "\n")))
 
 (defn- toml-after
-  "The contents of the TOML block on the line after `<!-- marker -->`."
+  "The contents of the TOML block on the line after `<!-- marker -->`, in the
+  README or any other Markdown file directly under docs/."
   [marker]
   (let [opening (str "<!-- " marker " -->\n```toml\n")
-        at (str/index-of readme opening)
+        at (str/index-of docs opening)
         body (some-> at (+ (count opening)))
-        end (some->> body (str/index-of readme "\n```"))]
+        end (some->> body (str/index-of docs "\n```"))]
     (if end
-      (subs readme body (inc end))
-      (throw (ex-info (str "README.md has no TOML block right after <!-- " marker " -->") {})))))
+      (subs docs body (inc end))
+      (throw (ex-info (str "The docs have no TOML block right after <!-- " marker " -->") {})))))
 
 (defn- command [config scope template]
   (spec/command (spec/spec config ["ruby-lsp" scope] "/r" "/cache") template {:backend-id "heddle-1"}))
