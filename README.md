@@ -121,11 +121,9 @@ a file.
 
 ## Why you might not
 
-- **It's brand new.** Heddle is an early prototype. So far it has only been
-  tried with ruby-lsp and RuboCop running in Docker Compose on macOS, from
-  Neovim 0.12, from VS Code 1.143 through Simple LSP Client, from Claude Code's
-  `LSP` tool through the plugin, and from the session driver in `dev/`. Expect
-  rough edges.
+- **It's brand new.** Heddle is an early prototype, and has only been tried
+  with a few servers and editors. Expect rough edges.
+  [docs/known-issues.md](docs/known-issues.md) lists the ones we know about.
 - **It was built with AI.** Most of the code was written by Claude Code, an
   AI coding agent, with me directing the design. It has tests, but it hasn't
   had the scrutiny of a project that people have relied on for years.
@@ -291,19 +289,7 @@ For agents other than Claude Code, see
 
 ## Known limitations
 
-[docs/known-issues.md](docs/known-issues.md) lists them all. The ones you're most
-likely to run into are:
-
-- Unless you pass `--eager`, backends start when you first open one of their
-  files. Until then, workspace symbol search doesn't cover them.
-- If a backend stops, it starts again the next time you open one of its
-  files, and no sooner than 30 s after it stopped.
-- Copies of files fetched from containers are read-only. Nothing cleans them
-  up, wherever [the cache](docs/configuring.md#paths-and-fetched-files) keeps them.
-- Heddle doesn't have a VS Code extension of its own.
-  [Simple LSP Client](docs/editors.md#vs-code) can start it, but you have to turn off the
-  usual servers yourself.
-- The only release is `edge`, built from `main`.
+[docs/known-issues.md](docs/known-issues.md) lists them.
 
 ## Licence
 
