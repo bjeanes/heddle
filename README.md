@@ -197,18 +197,7 @@ curl -fsSL https://api.github.com/repos/bjeanes/heddle/releases/tags/edge \
 [docs/installing.md](docs/installing.md) covers tagged releases, and running or
 installing Heddle with Nix.
 
-## Building it
-
-To build it yourself, you need Nix with flakes. The dev shell provides Jolt,
-for aarch64 macOS and for aarch64 and x86_64 Linux.
-
-```sh
-nix develop
-jolt build -m heddle.main -o out/heddle
-```
-
-That writes a single binary to `out/heddle`. Put it on your `PATH`,
-or point your editor at it directly.
+To build Heddle from a checkout, see [CONTRIBUTING.md](CONTRIBUTING.md#building-it).
 
 ## Configuring a repo
 
@@ -448,26 +437,6 @@ repo. You'll also need the Neovim LSP config for `heddle` from
 
 Heddle logs to stderr, which Neovim writes to its LSP log
 (`:lua vim.cmd.edit(vim.lsp.log.get_filename())`).
-
-To check the whole setup against the monorepo example, bring up its
-containers and run the smoke script from the repo root:
-
-```sh
-docker compose --project-directory examples/monorepo up --detach
-nvim --clean --headless -l dev/nvim-smoke.lua out/heddle
-```
-
-If your `nvim` is wrapped by Nix with plugins, it loads them even under
-`--clean`. Run the unwrapped binary instead if a plugin gets in the way.
-
-[`test/nvim/fetched.lua`](test/nvim/fetched.lua) checks that Neovim keeps using
-Heddle in the copies of fetched files, with a fake backend and no containers.
-`nix flake check` runs it with the `nvim-with-heddle` package. To run it by
-hand:
-
-```sh
-nix run .#nvim-with-heddle -- --headless -l test/nvim/fetched.lua
-```
 
 ### Installing the module with Nix
 
