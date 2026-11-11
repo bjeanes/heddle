@@ -113,7 +113,7 @@ means two containers.
 - **Works with [any editor](#any-editor) that can run a language server as a
   command.** Your editor will still start its usual servers for the same files,
   unless you turn them off. The [Neovim module](docs/neovim.md) does that for you. The
-  [Claude Code plugin](#claude-code) puts Heddle behind Claude's `LSP` tool.
+  [Claude Code plugin](docs/claude-code.md) puts Heddle behind Claude's `LSP` tool.
   VS Code needs [a third-party extension](#vs-code).
 
 ## Why you might use it
@@ -130,8 +130,9 @@ means two containers.
   two of them answering the same request or reporting the same problem twice.
   Instead, the servers are defined once, in the repo. Whoever opens it gets the
   same servers, whichever editor they use.
-- **Agents.** Claude Code uses Heddle directly, through [its
-  plugin](#claude-code), as the language server behind Claude's `LSP` tool.
+- **Agents.** Claude Code uses Heddle directly, through
+  [its plugin](docs/claude-code.md), as the language server behind Claude's
+  `LSP` tool.
   Other agents can reach it through an MCP bridge such as mcp-language-server,
   which starts one server for one workspace. Either way, Heddle is how an agent
   gets every language in the repo through that one server. Since
@@ -318,7 +319,7 @@ Otherwise, the editor starts them as well, on your machine, for the same files.
 You'd then get answers from both, such as two sets of diagnostics. The
 [Neovim module](docs/neovim.md) does this for you. In Claude Code, you turn the other
 plugins off, as
-[Enabling it only where you need it](#enabling-it-only-where-you-need-it)
+[Enabling it only where you need it](docs/claude-code.md#enabling-it-only-where-you-need-it)
 describes.
 
 ### VS Code
@@ -351,92 +352,12 @@ up and keeps your usual servers out of its way.
 
 ## Claude Code
 
-Claude Code talks to language servers through plugins. The repo is a
-marketplace with one plugin in it, which runs `heddle serve --eager`. Add the
-marketplace from GitHub, or give the path to a checkout in place of
-`bjeanes/heddle`. Then install the plugin from it:
-
-```
-/plugin marketplace add bjeanes/heddle
-/plugin install heddle@heddle
-```
-
-Claude Code copies the plugin into its own cache when you install it. If you
-change the plugin, run `/plugin marketplace update heddle` and install it
-again. You can also load it straight from a checkout with
-`claude --plugin-dir /path/to/heddle/claude-code`, unless your organisation's
-managed settings forbid it.
-
-The plugin gives Claude its `LSP` tool, for definitions, references, hover,
-symbols and the like. Claude also sees the servers' diagnostics after each
-edit.
-
-### Enabling it only where you need it
-
-The plugin claims about 40 file extensions. Claude Code gives each extension
-to the first plugin that registers it. Since Heddle fails `initialize` in a
-repo without a `.heddle.toml`, a plugin enabled everywhere takes those files
-from your other language servers and then serves nothing. Instead, turn it off
-in your user settings. Then turn it on in `.claude/settings.local.json` in each
-repo that has a config. Turn off any plugin that covers the same files there
-too, such as the official ruby-lsp plugin:
-
-```json
-{
-  "enabledPlugins": {
-    "heddle@heddle": true,
-    "ruby-lsp@claude-plugins-official": false
-  }
-}
-```
-
-If you leave the other plugin on, `/plugin` shows an error such as `LSP server
-"heddle" is not used for .rb files`.
-
-For a repo whose config [lives elsewhere](docs/configuring.md#using-a-config-from-elsewhere), try
-setting `HEDDLE_CONFIG` in the environment you start Claude Code from, as in
-`HEDDLE_CONFIG=~/configs/shop.toml claude`. I expect Heddle to inherit it from
-Claude Code, but I haven't confirmed that.
-
-Because of `--eager`, workspace symbol search covers every service from the
-start. However, Heddle waits up to 30 s for the backends before it answers
-`initialize`. Until then, Claude Code reports that Heddle is starting.
-
-### Letting Claude open cached files
-
-Claude Code drops go-to-definition results that point into a git-ignored
-directory. I confirmed from a [trace](docs/cli.md#tracing-messages) that Heddle had
-returned the location. Hover still showed it as a link. Since a cache in the
-repo has to be ignored, Claude can only follow a server into an installed gem
-when [the cache](docs/configuring.md#paths-and-fetched-files) is outside the repo. `xdg = true`
-keeps it in `~/.cache/heddle`:
-
-```toml
-[cache]
-xdg = true
-```
-
-Claude also needs permission to read it. I tested this in a session running in
-Claude Code's sandbox, with `blockReadsOutsideWorkingDirectories` turned on:
-
-| Settings                                                | Read tool | Bash reads | Bash writes |
-| ------------------------------------------------------- | --------- | ---------- | ----------- |
-| none                                                    | no        | no         | no          |
-| `sandbox.filesystem.allowRead`                          | no        | yes        | no          |
-| `allowRead` and a `Read(~/.cache/heddle/**)` allow rule | no        | yes        | no          |
-| `allowRead` and `permissions.additionalDirectories`     | yes       | yes        | yes         |
-
-Under `blockReadsOutsideWorkingDirectories`, an allow rule doesn't get the Read
-tool past the block. Only a working directory does. Adding the cache to
-`permissions.additionalDirectories` in the same settings file, or with
-`/add-dir`, makes it one. However, Claude can then write there too. If that
-matters to you, either turn the setting off or grant only `allowRead`. With
-`allowRead` alone, Claude can still follow a definition into a gem. It has to
-open the source through Bash instead of the Read tool.
+[docs/claude-code.md](docs/claude-code.md) covers installing the plugin,
+enabling it only in repos with a config, and letting Claude open fetched files.
 
 ## Agents, through an MCP bridge
 
-For Claude Code, use [the plugin](#claude-code) instead. Adding Heddle itself
+For Claude Code, use [the plugin](docs/claude-code.md) instead. Adding Heddle itself
 as an MCP server, as in `claude mcp add heddle -- heddle serve`, doesn't work.
 MCP is a different protocol from the LSP that Heddle speaks. When I tried it,
 Claude Code gave up waiting after 30 s.
