@@ -1,6 +1,9 @@
 # Known issues and limitations
 
-This is an early prototype. These are the gaps we know about, grouped by where
+[Heddle](../README.md) is a language server that runs a repo's real language
+servers behind it, wherever each one needs to run. It's an early prototype.
+
+These are the gaps we know about, grouped by where
 you'd notice them. [DESIGN.md](../DESIGN.md) has the reasoning behind several of
 them, under "Pinned for later".
 
@@ -107,7 +110,7 @@ them, under "Pinned for later".
   [VS Code](editors.md#vs-code).
 - **Neovim needs the module to run servers' commands**, unless you use
   `--eager`. Neovim only runs commands announced at startup.
-- **Nobody has tried an MCP bridge with it yet.**
+- **It hasn't been tried through an MCP bridge yet.**
 - **It has only been tried with ruby-lsp and RuboCop**, in Docker Compose on
   macOS, from Neovim 0.12, from VS Code 1.143 through Simple LSP Client, and
   from Claude Code's `LSP` tool through the plugin.
