@@ -110,11 +110,11 @@ means two containers.
   checks one, `heddle config` prints what each scope ends up with, and
   `heddle languages` lists the languages it covers. To see every message,
   [trace them](docs/cli.md#tracing-messages) to a file.
-- **Works with [any editor](#any-editor) that can run a language server as a
+- **Works with [any editor](docs/editors.md#any-editor) that can run a language server as a
   command.** Your editor will still start its usual servers for the same files,
   unless you turn them off. The [Neovim module](docs/neovim.md) does that for you. The
   [Claude Code plugin](docs/claude-code.md) puts Heddle behind Claude's `LSP` tool.
-  VS Code needs [a third-party extension](#vs-code).
+  VS Code needs [a third-party extension](docs/editors.md#vs-code).
 
 ## Why you might use it
 
@@ -301,49 +301,8 @@ including starting servers eagerly and tracing messages.
 
 ## Any editor
 
-Any editor that can run a language server as a command, over its stdin and
-stdout, can run Heddle. Configure Heddle in it as a single language server:
-
-- The command is `heddle`, or `heddle --eager` for an editor that only uses
-  what a server announces at startup (see
-  [Starting servers eagerly](docs/cli.md#starting-servers-eagerly)).
-- Its languages are the ones `heddle languages` prints for the repo. A server
-  type that matches files only by `globs` adds none to that list. Add the
-  language IDs of those files yourself.
-- The workspace is the repo root. Heddle looks for `.heddle.toml` in the
-  workspace roots the editor names, then in the working directory the editor
-  started Heddle in. It doesn't look in parent directories.
-
-Then turn off the editor's usual servers for those languages, in that repo.
-Otherwise, the editor starts them as well, on your machine, for the same files.
-You'd then get answers from both, such as two sets of diagnostics. The
-[Neovim module](docs/neovim.md) does this for you. In Claude Code, you turn the other
-plugins off, as
-[Enabling it only where you need it](docs/claude-code.md#enabling-it-only-where-you-need-it)
-describes.
-
-### VS Code
-
-VS Code doesn't have a built-in way to run a language server as a command. The
-third-party [Simple LSP Client][2] extension can. It's one of several
-extensions that can do this. Another may suit you better. I've tried Heddle
-through Simple LSP Client with VS Code 1.143. Add Heddle to its
-`simpleLspClient.servers` setting, with `cmd` for the command and `filetypes`
-for the languages:
-
-```json
-{
-  "simpleLspClient.servers": {
-    "heddle": {
-      "cmd": ["heddle"],
-      "filetypes": ["ruby"]
-    }
-  }
-}
-```
-
-Open the repo root as the workspace folder. Then disable the extensions that
-start the usual servers, such as Ruby LSP, for that workspace.
+[docs/editors.md](docs/editors.md) covers setting Heddle up in any editor,
+including VS Code.
 
 ## Neovim
 
@@ -357,23 +316,8 @@ enabling it only in repos with a config, and letting Claude open fetched files.
 
 ## Agents, through an MCP bridge
 
-For Claude Code, use [the plugin](docs/claude-code.md) instead. Adding Heddle itself
-as an MCP server, as in `claude mcp add heddle -- heddle serve`, doesn't work.
-MCP is a different protocol from the LSP that Heddle speaks. When I tried it,
-Claude Code gave up waiting after 30 s.
-
-For other agents, bridges such as [mcp-language-server][1] give an agent a
-language server's tools over MCP. Give it the bare command, which serves every
-server type in the config, with `--eager`, and the repo root as the workspace:
-
-```sh
-mcp-language-server --workspace /path/to/repo --lsp heddle -- --eager
-```
-
-Without `--eager`, workspace symbol search and references across services
-find nothing until the agent opens a file in each service.
-
-I haven't tried this with a bridge yet.
+For agents other than Claude Code, see
+[Agents, through an MCP bridge](docs/editors.md#agents-through-an-mcp-bridge).
 
 ## Known limitations
 
@@ -387,7 +331,7 @@ likely to run into are:
 - Copies of files fetched from containers are read-only. Nothing cleans them
   up, wherever [the cache](docs/configuring.md#paths-and-fetched-files) keeps them.
 - Heddle doesn't have a VS Code extension of its own.
-  [Simple LSP Client](#vs-code) can start it, but you have to turn off the
+  [Simple LSP Client](docs/editors.md#vs-code) can start it, but you have to turn off the
   usual servers yourself.
 - The only release is `edge`, built from `main`.
 
@@ -396,6 +340,3 @@ likely to run into are:
 Heddle is available under the [Mozilla Public License 2.0](LICENSE).
 The Neovim module, lua/heddle.lua, is under the [MIT License](LICENSE-MIT)
 instead, so you can copy it into your own Neovim config.
-
-[1]: https://github.com/isaacphi/mcp-language-server
-[2]: https://marketplace.visualstudio.com/items?itemName=wdomitrz.simple-lsp-client
