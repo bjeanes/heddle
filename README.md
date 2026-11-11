@@ -19,11 +19,6 @@ It translates paths in both directions. When a server points at a file that
 only exists where it runs, such as an installed gem, Heddle copies the file
 out so you can open it.
 
-[KICKOFF.md](KICKOFF.md) covers why it exists and
-[DESIGN.md](DESIGN.md) covers how it works.
-[docs/adr](docs/adr/README.md) records the decisions behind it, and what else
-was considered.
-
 ## How it fits together
 
 Normally, an editor runs each language server itself. It starts the server as
@@ -140,7 +135,8 @@ Each [GitHub release](https://github.com/bjeanes/heddle/releases) has a
 binary for macOS arm64 (`darwin-arm64`), x86_64 Linux (`linux-amd64`) and
 arm64 Linux (`linux-arm64`). So far, the only release is the
 [`edge`](https://github.com/bjeanes/heddle/releases/tag/edge) prerelease,
-which is rebuilt from every push to `main`.
+which is rebuilt from every push to `main`. For tagged releases and Nix, see
+[docs/installing.md](docs/installing.md).
 
 Use `curl` rather than your browser if you're on macOS. The macOS binary isn't
 signed, and browsers mark what they download as quarantined. macOS then
@@ -148,12 +144,10 @@ refuses to run it, saying that Apple could not verify `heddle` is free of
 malware. curl doesn't set that flag. If you've already downloaded it through a
 browser, clear the flag with `xattr -d com.apple.quarantine heddle`.
 
-The `edge` archives are named for the commit, as `git describe` gives it, such
-as `heddle-e448ed6-darwin-arm64.tar.gz`. Since the name changes with every
-build, there's no fixed URL to download. Instead, this asks GitHub's API for
-the release's files, picks out the one for your platform, and unpacks the
-`heddle` binary into the current directory. Set `platform` to `darwin-arm64`,
-`linux-amd64` or `linux-arm64` first:
+Since the `edge` archives are named for each commit, such as
+`heddle-e448ed6-darwin-arm64.tar.gz`, this finds yours through GitHub's API
+and unpacks the `heddle` binary into the current directory. Set `platform` to
+`darwin-arm64`, `linux-amd64` or `linux-arm64` first:
 
 ```sh
 platform=darwin-arm64
@@ -163,26 +157,15 @@ curl -fsSL https://api.github.com/repos/bjeanes/heddle/releases/tags/edge \
   | tar -xz heddle
 ```
 
-[docs/installing.md](docs/installing.md) covers tagged releases, and running or
-installing Heddle with Nix.
+## Quick start
 
-To build Heddle from a checkout, see [CONTRIBUTING.md](CONTRIBUTING.md#building-it).
-
-## Configuring a repo
-
-Heddle looks for `.heddle.toml` at the root of the workspace your
-editor opens, unless you [give it a config from elsewhere](docs/configuring.md#using-a-config-from-elsewhere).
-It reads the config once, when the client sends `initialize`. After you change
+Heddle looks for `.heddle.toml` at the root of the workspace your editor opens.
+`heddle init` writes a starter one, with every option commented out, to the
+directory you give it, or else to the current directory.
+Its `servers`, `scopes` and `runners` tables hold the server types, scopes and
+runners that [How it fits together](#how-it-fits-together) describes. Heddle
+reads the config once, when the client sends `initialize`. After you change
 it, restart Heddle from your editor, or restart the editor.
-
-The config has a table each for the server types, scopes and runners that
-[How it fits together](#how-it-fits-together) describes, named `servers`,
-`scopes` and `runners`. To run servers directly on your machine, you don't
-need `runners`. Since Heddle doesn't come with any runners, you write one to
-run servers in Compose, for instance, in a few lines of TOML, or copy one from
-[Example runners](docs/runners.md#example-runners). Two optional tables, `cache` and `trace`,
-say where to keep [copies of files from the servers](docs/configuring.md#paths-and-fetched-files)
-and which file to [trace messages](docs/cli.md#tracing-messages) to.
 
 At a minimum, you name a server type, the files it handles, and how to start
 it:
@@ -223,13 +206,12 @@ in the scope, in the server type's `boot`, or in the runner's `defaults`.
 
 Since Heddle doesn't start containers itself, bring them up first with
 `docker compose up --detach`. If a service isn't running when you open one of
-its files, its backend fails to start. Heddle then tells you and tries again
-later, as it does for [any backend that fails](#why-you-might-use-it).
-
-Instead of bringing the containers up yourself, you can give the runner a
-[`prepare`](docs/runners.md) that runs `docker compose up --detach` for you. Heddle
-doesn't stop what `prepare` starts, though, as
-[docs/known-issues.md](docs/known-issues.md#starting-stopping-and-failures) notes.
+its files, its backend fails to start. Heddle then tells you, and tries again
+the next time you open one of that service's files. A runner can also bring
+the containers up for you, with a [`prepare`](docs/runners.md) command.
+Heddle doesn't stop what `prepare` starts, as
+[docs/known-issues.md](docs/known-issues.md#starting-stopping-and-failures)
+notes.
 
 To check a config, run `heddle check` from the repo root, or give it the
 root as an argument. It prints the config's errors and warnings, and exits
@@ -242,8 +224,9 @@ Each server type runs in these scopes:
   ruby-lsp: services/api
 ```
 
-[Seeing what a scope ends up with](docs/configuring.md#seeing-what-a-scope-ends-up-with)
-covers `heddle config` and `heddle languages`.
+To see what each scope ends up with, run `heddle config`, as
+[docs/configuring.md](docs/configuring.md#seeing-what-a-scope-ends-up-with)
+describes.
 
 For more, see the examples:
 
@@ -252,39 +235,50 @@ For more, see the examples:
   own bundles, plus RuboCop in a separate `lints` service that checks the
   whole repo.
 
-To try an example in Neovim without changing your own setup, see
-[Trying it on an example](docs/neovim.md#trying-it-on-an-example).
+## Editors
 
-[docs/configuring.md](docs/configuring.md) covers every key.
+To your editor, Heddle is one language server, run as `heddle`. Whichever
+editor you use, turn off its usual servers for the languages Heddle covers in
+that repo. Otherwise, you'll get answers from both, such as two sets of
+diagnostics.
 
-## Running it
+- **Neovim.** The repo is also a Neovim plugin. Its `setup()` starts Heddle in
+  any repo with a `.heddle.toml`, and stops your other servers from starting
+  for the languages Heddle serves there. [docs/neovim.md](docs/neovim.md)
+  covers installing it, including with Nix, and
+  [trying it on an example](docs/neovim.md#trying-it-on-an-example).
+- **Claude Code.** The repo is also a plugin marketplace. Install the plugin
+  with `/plugin marketplace add bjeanes/heddle`, then
+  `/plugin install heddle@heddle`. Enable it only in repos with a config, as
+  [docs/claude-code.md](docs/claude-code.md) describes.
+- **VS Code** needs a third-party extension to run Heddle, such as Simple LSP
+  Client, as [VS Code](docs/editors.md#vs-code) describes.
+- **Any other editor** that can run a language server as a command can run
+  Heddle, as [Any editor](docs/editors.md#any-editor) describes.
+- **Other agents** can reach Heddle through an MCP bridge, as
+  [Agents, through an MCP bridge](docs/editors.md#agents-through-an-mcp-bridge)
+  describes.
 
-[docs/cli.md](docs/cli.md) covers each of `heddle`'s subcommands and flags,
-including starting servers eagerly and tracing messages.
+## Documentation
 
-## Any editor
+- [docs/installing.md](docs/installing.md) covers tagged releases, and
+  installing with Nix.
+- [docs/configuring.md](docs/configuring.md) covers every key in the config,
+  including shared code, the cache of fetched files, and keeping the config
+  outside the repo.
+- [docs/runners.md](docs/runners.md) covers writing a runner, and has example
+  runners for Compose and Docker.
+- [docs/cli.md](docs/cli.md) covers each of `heddle`'s subcommands and flags,
+  including `--eager` and tracing messages.
+- [docs/neovim.md](docs/neovim.md), [docs/claude-code.md](docs/claude-code.md)
+  and [docs/editors.md](docs/editors.md) cover setting up each editor.
+- [docs/known-issues.md](docs/known-issues.md) lists the gaps we know about.
+- [CONTRIBUTING.md](CONTRIBUTING.md) covers building and testing Heddle.
 
-[docs/editors.md](docs/editors.md) covers setting Heddle up in any editor,
-including VS Code.
-
-## Neovim
-
-[docs/neovim.md](docs/neovim.md) covers the Neovim module, which sets Heddle
-up and keeps your usual servers out of its way.
-
-## Claude Code
-
-[docs/claude-code.md](docs/claude-code.md) covers installing the plugin,
-enabling it only in repos with a config, and letting Claude open fetched files.
-
-## Agents, through an MCP bridge
-
-For agents other than Claude Code, see
-[Agents, through an MCP bridge](docs/editors.md#agents-through-an-mcp-bridge).
-
-## Known limitations
-
-[docs/known-issues.md](docs/known-issues.md) lists them.
+[KICKOFF.md](KICKOFF.md) covers why it exists and
+[DESIGN.md](DESIGN.md) covers how it works.
+[docs/adr](docs/adr/README.md) records the decisions behind it, and what else
+was considered.
 
 ## Licence
 

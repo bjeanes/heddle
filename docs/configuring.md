@@ -4,8 +4,8 @@
 servers behind it, wherever each one needs to run. It reads which servers to
 run, and how, from `.heddle.toml` at the repo root.
 
-This covers every key in the tables that
-[Configuring a repo](../README.md#configuring-a-repo) introduces.
+This covers every key in the tables that the README's
+[quick start](../README.md#quick-start) introduces.
 
 ## Server types and scopes
 
@@ -130,7 +130,7 @@ To see what a scope ends up with once its values are layered over the server
 type's `boot` table and its runner's `defaults`, run `heddle config`. It takes
 the same argument as `heddle check` and prints the config as TOML, with a
 comment on each of a scope's values saying where it came from. For the Compose
-example in [Configuring a repo](../README.md#configuring-a-repo), its scope
+example in the [quick start](../README.md#quick-start), its scope
 comes out as:
 
 ```toml
@@ -150,7 +150,7 @@ config covers, as JSON such as `{"languages":["ruby"]}`.
 ## Paths and fetched files
 
 A server only knows a file by its path where the server runs. With the `paths`
-from [the first example](../README.md#configuring-a-repo),
+from [the first example](../README.md#quick-start),
 `services/api/lib/greeting.rb` is `/app/lib/greeting.rb` in the `api`
 container. Heddle translates the paths in every message between the client and
 a server through the scope's `paths`, in both directions. The client and the
