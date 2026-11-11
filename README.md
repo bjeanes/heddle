@@ -69,7 +69,7 @@ and combines their answers.
 Some clients only use the features a server announced in reply to
 `initialize`. Since Heddle answers before any backend has started, those
 clients miss the backends' features unless you use `--eager`, which
-[Starting servers eagerly](#starting-servers-eagerly) covers.
+[Starting servers eagerly](docs/cli.md#starting-servers-eagerly) covers.
 
 Each client starts a Heddle process of its own. Each process starts its own
 backends, which it doesn't share with any other Heddle process. Say your editor
@@ -98,7 +98,7 @@ means two containers.
 - **Syncs documents the way each server asks**, with the full text or an
   incremental edit on each change.
 - **Starts servers when you first open one of their files**, or all up front
-  with [`--eager`](#starting-servers-eagerly).
+  with [`--eager`](docs/cli.md#starting-servers-eagerly).
 - **Restarts a backend that fails or stops** the next time you open one of its
   files, and no sooner than 30 s after. Heddle shows you a message saying why,
   and withdraws its diagnostics.
@@ -109,7 +109,7 @@ means two containers.
 - **Comes with tooling.** `heddle init` writes a starter config, `heddle check`
   checks one, `heddle config` prints what each scope ends up with, and
   `heddle languages` lists the languages it covers. To see every message,
-  [trace them](#tracing-messages) to a file.
+  [trace them](docs/cli.md#tracing-messages) to a file.
 - **Works with [any editor](#any-editor) that can run a language server as a
   command.** Your editor will still start its usual servers for the same files,
   unless you turn them off. The [Neovim module](#neovim) does that for you. The
@@ -244,7 +244,7 @@ need `runners`. Since Heddle doesn't come with any runners, you write one to
 run servers in Compose, for instance, in a few lines of TOML, or copy one from
 [Example runners](docs/runners.md#example-runners). Two optional tables, `cache` and `trace`,
 say where to keep [copies of files from the servers](docs/configuring.md#paths-and-fetched-files)
-and which file to [trace messages](#tracing-messages) to.
+and which file to [trace messages](docs/cli.md#tracing-messages) to.
 
 At a minimum, you name a server type, the files it handles, and how to start
 it:
@@ -340,95 +340,8 @@ history and logs apart from your usual Neovim's, in directories such as
 
 ## Running it
 
-```
-heddle [serve] [--eager] [--trace FILE] [--config FILE] [SERVER-TYPE...]
-heddle languages [--config FILE] [DIR [SERVER-TYPE...]]
-heddle check [--config FILE] [DIR]
-heddle config [--config FILE] [DIR]
-heddle init [DIR]
-heddle help
-```
-
-Editors and bridges run `heddle` on its own, or with `--eager`. Either
-way, it's short for `heddle serve`, which speaks LSP over stdin and
-stdout and serves every server type in the config. To serve only some of them,
-name them after `serve`, as in `heddle serve ruby-lsp rubocop`. Without
-the `serve`, a name would be taken for one of Heddle's subcommands, such as
-`check`. Given server types after its directory, `languages` only prints the
-languages of those. If one of them isn't in the config, `languages` fails,
-whereas `serve` warns once the editor connects and serves the rest.
-
-If there's no `.heddle.toml`, `serve` fails the editor's `initialize` request
-with an error saying where it looked. If the config is invalid, or has no
-server types, `serve` still answers the editor, shows it a message saying
-what's wrong, and serves nothing. Run by hand at a terminal, though, it prints
-the problem to stderr and exits 1 instead of waiting on stdin. It does the same
-there if none of the server types named after `serve` is in the config.
-
-`heddle init` writes a starter `.heddle.toml` to the root of DIR. It walks
-through a server type, a scope in a Compose service with a runner for it, a
-scope on the host, a runner that starts a container, the cache, and tracing,
-all commented out. Its notes start with `## ` and its examples with `# `.
-Uncomment what you need, then run `heddle check`. If there's already a config
-there, `init` leaves it alone and exits 1.
-
-`heddle help` prints the usage to stdout and exits 0. Any other command
-line it can't make sense of prints the problem and the usage to stderr, and
-exits 2.
-
-To keep the config outside the repo, see
-[Using a config from elsewhere](docs/configuring.md#using-a-config-from-elsewhere).
-
-### Tracing messages
-
-When a client doesn't behave as you expect, it helps to see exactly what it
-sends. `heddle serve --trace FILE` appends every LSP message to FILE. That
-covers what the client sends Heddle, what Heddle sends the client, and what
-Heddle sends each server or receives from it. Messages to and from a server
-have paths as the server sees them. Setting `HEDDLE_TRACE=FILE` in Heddle's
-environment does the same, for clients whose settings make arguments awkward.
-
-Each line of FILE is a JSON object with the `time` in milliseconds since the
-epoch, the `message`, and who it came `from` or went `to`. That's either
-`client` or a backend's ID, such as `heddle-1a2b3c4d`. A backend's lines also
-give its `serverType` and `scope`. For example, to list what the client sent,
-or everything exchanged with `ruby-lsp`:
-
-```sh
-jq -c 'select(.from == "client") | [.time, .message.method, .message.id]' trace.jsonl
-jq -c 'select(.serverType == "ruby-lsp")' trace.jsonl
-```
-
-If Heddle can't write to FILE, it says so once on stderr and goes on serving
-without a trace.
-
-To trace a project without changing how its clients start Heddle, name the
-file in the config's `trace` table instead:
-
-```toml
-[trace]
-path = "heddle-trace.jsonl"              # absolute, or relative to the config's directory
-```
-
-Since Heddle only reads the config when the client sends `initialize`, the
-trace starts with that `initialize`. `--trace` and `HEDDLE_TRACE` override the
-config.
-
-## Starting servers eagerly
-
-By default, Heddle starts each server the first time you open one of its
-files. That keeps an editor from starting every container's server when you
-only open one file. However, until then, Heddle can't tell the client
-about that server's features, and workspace symbol search doesn't cover it.
-
-`heddle --eager` (or `heddle serve --eager ruby-lsp`, naming
-server types as usual) starts every server in the config as soon as the client
-connects, and waits up to 30 s for them before finishing its handshake. The
-client then learns every feature and LSP command up front. Use it for agents,
-and for clients that only use what a server announces at startup. A server that
-takes longer joins when it's ready, as it would without the flag. A server
-that fails to start is reported as usual, and starts again the next time you
-open one of its files.
+[docs/cli.md](docs/cli.md) covers each of `heddle`'s subcommands and flags,
+including starting servers eagerly and tracing messages.
 
 ## Any editor
 
@@ -437,7 +350,7 @@ stdout, can run Heddle. Configure Heddle in it as a single language server:
 
 - The command is `heddle`, or `heddle --eager` for an editor that only uses
   what a server announces at startup (see
-  [Starting servers eagerly](#starting-servers-eagerly)).
+  [Starting servers eagerly](docs/cli.md#starting-servers-eagerly)).
 - Its languages are the ones `heddle languages` prints for the repo. A server
   type that matches files only by `globs` adds none to that list. Add the
   language IDs of those files yourself.
@@ -679,7 +592,7 @@ start. However, Heddle waits up to 30 s for the backends before it answers
 ### Letting Claude open cached files
 
 Claude Code drops go-to-definition results that point into a git-ignored
-directory. I confirmed from a [trace](#tracing-messages) that Heddle had
+directory. I confirmed from a [trace](docs/cli.md#tracing-messages) that Heddle had
 returned the location. Hover still showed it as a link. Since a cache in the
 repo has to be ignored, Claude can only follow a server into an installed gem
 when [the cache](docs/configuring.md#paths-and-fetched-files) is outside the repo. `xdg = true`
