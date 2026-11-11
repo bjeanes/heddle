@@ -141,7 +141,8 @@ Every one of them needs a `command`.
 
 - `compose` runs it in a running Compose `service`. Use it if you bring the
   app up with `docker compose up`. To pass Compose flags such as `--file`, set
-  `compose`, which defaults to `["docker", "compose"]`.
+  `compose`, which defaults to `["docker", "compose"]`. It's an ordinary value
+  like `service`. Sharing the runner's name doesn't make it special.
 - `docker-exec` runs it in a running `container`. Use it for a container that
   you start some other way.
 - `docker-run` starts a new container from `image` for each backend, and

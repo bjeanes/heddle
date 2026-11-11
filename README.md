@@ -217,14 +217,9 @@ read = ["{cfg:compose}", "exec", "-T", "{cfg:service}", "cat", "{read:file}"]
 ```
 
 A `{cfg:NAME}` placeholder takes the value of the key `NAME`, whether it's set
-in the scope, in the server type's `boot`, or in the runner's `defaults`. Any
-key works, apart from the three that
-[belong to Heddle](docs/configuring.md#server-types-and-scopes). `compose` is an ordinary value
-like `service`, which the runner gives a default. Sharing the runner's name
-doesn't make it special.
-
-[Runners](docs/runners.md) covers what goes in one.
-[Example runners](docs/runners.md#example-runners) has more to copy.
+in the scope, in the server type's `boot`, or in the runner's `defaults`.
+[docs/runners.md](docs/runners.md) covers what goes in a runner, and has
+[more to copy](docs/runners.md#example-runners).
 
 Since Heddle doesn't start containers itself, bring them up first with
 `docker compose up --detach`. If a service isn't running when you open one of
