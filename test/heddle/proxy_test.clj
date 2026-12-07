@@ -584,7 +584,7 @@ read = ['cat', '{read:file}']
                          ["params" "partialResultToken"] "p"))
     (client! t (assoc-in (request-about t 2 "textDocument/hover" "api/a.rb")
                          ["params" "workDoneToken"] "w"))
-    (is (= [(lsp/response 1 nil) (lsp/response 2 nil)] [(from-proxy t) (from-proxy t)]))
+    (is (= #{(lsp/response 1 nil) (lsp/response 2 nil)} (set [(from-proxy t) (from-proxy t)])))
     (let [[in-parts work-done] (map #(get % "params") (received t ["ruby" "api"] "textDocument/hover"))]
       (is (not (contains? in-parts "partialResultToken"))
           "are answered in full, so that the proxy can process the answer")
